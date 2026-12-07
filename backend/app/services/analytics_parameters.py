@@ -6,6 +6,8 @@ from datetime import date, datetime
 from hashlib import sha256
 from typing import Any
 
+from pglast import parse_sql
+
 from app.core.config import get_settings
 from app.core.exceptions import AnalyticsValidationError
 from app.schemas.analytics import SqlParameterDefinition
@@ -145,9 +147,23 @@ def compile_sql_template(  # noqa: C901 - lexical states must share one cursor
             "参数定义与 SQL 占位符不一致：" + "、".join(sorted(set(defined) - used))
         )
     statement = "".join(postgres)
-    validate_sql(statement, set(get_settings().analytics_allowed_schema_list))
+    checked = validate_sql(statement, set(get_settings().analytics_allowed_schema_list))
+    # pglast's accepted SELECT is safe to embed as a derived table: it has no
+    # terminal semicolon or trailing comment. Keep SQLAlchemy's named binds,
+    # trimming the same trailing source span as the parsed positional form.
+    parsed = parse_sql(statement)[0]
+    sqlalchemy_statement = "".join(sqlalchemy)
+    if parsed.stmt_len:
+        tail = statement[parsed.stmt_location + parsed.stmt_len :]
+        # Comment colons are escaped for SQLAlchemy, so their compiled suffix
+        # may be longer than the positional PostgreSQL suffix.
+        tail_length = len(tail.replace(":", r"\:"))
+        sqlalchemy_statement = sqlalchemy_statement[:-tail_length]
+    elif "--" in sqlalchemy_statement.rsplit("\n", 1)[-1]:
+        # A final line comment must not consume the derived table's closing `)`.
+        sqlalchemy_statement += "\n"
     return SqlTemplate(
-        sql, statement, "".join(sqlalchemy), tuple(binds), sha256(sql.encode()).hexdigest()
+        sql, checked.text, sqlalchemy_statement, tuple(binds), sha256(sql.encode()).hexdigest()
     )
 
 

@@ -221,7 +221,15 @@ class AnalyticsService:
         dashboard.name = payload.name
         dashboard.description = payload.description
         dashboard.global_filters = [item.model_dump(mode="json") for item in payload.global_filters]
-        dashboard.query_controls = [item.model_dump(mode="json") for item in payload.query_controls]
+        # PUT 是替换语义，但省略的字段必须保留既有配置：
+        # 否则"改名字/改说明"会用默认空值覆盖查询控件与面板布局，造成不可恢复的丢失。
+        provided = payload.model_fields_set
+        if "query_controls" in provided or dashboard_id is None:
+            dashboard.query_controls = [
+                item.model_dump(mode="json") for item in payload.query_controls
+            ]
+        if "control_panel_layout" in provided or dashboard_id is None:
+            dashboard.control_panel_layout = payload.control_panel_layout.model_dump(mode="json")
         return await self._repository.save_dashboard(dashboard)
 
     async def delete_dashboard(self, dashboard_id: int) -> None:

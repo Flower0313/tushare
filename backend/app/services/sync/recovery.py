@@ -64,11 +64,26 @@ class ExecutionRecoveryService:
                 worker_online = await self._heartbeats.is_online(
                     worker_id, now - self._service_stale_timeout
                 )
+            # worker 进程仍在线时必须整体跳过：心跳过期常常只是单个 chunk 取数重试耗时较长。
+            # 若这里先标 STALE（并 fail chunk、置 dataset PARTIAL），存活 worker 随后返回的
+            # SUCCESS 会被状态机拒绝，执行永久停在 STALE，而数据其实已经写入。
+            if worker_online:
+                continue
             await self._executions.mark_stale(execution.id)
             dataset_id = getattr(execution, "replace_dataset_id", None)
             if dataset_id and self._chunks is not None and self._datasets is not None:
                 await self._chunks.fail_running_for_execution(execution.id)
                 await self._datasets.update(dataset_id, status="PARTIAL")
+            # 取消中的执行不重排，直接收尾为 CANCELLED（文档允许 STALE -> CANCELLED）。
+            if getattr(execution, "cancel_requested_at", None) is not None:
+                await self._executions.mark_cancelled(
+                    execution.id,
+                    duration_ms=int(getattr(execution, "duration_ms", 0) or 0),
+                    rows_received=int(getattr(execution, "rows_received", 0) or 0),
+                    rows_written=int(getattr(execution, "rows_written", 0) or 0),
+                    pages_completed=int(getattr(execution, "pages_completed", 0) or 0),
+                )
+                continue
             policy = RecoveryPolicy(getattr(execution, "recovery_policy", self._policy.value))
             if policy is RecoveryPolicy.FAIL:
                 await self._executions.mark_error(

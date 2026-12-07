@@ -53,6 +53,12 @@ jobs:
         env:
           APP_ENV: test
           DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/tushare_test
+      # 迁移必须是可回滚的：down/up 一个来回，证明 downgrade 真的能跑。
+      - run: alembic downgrade -1 && alembic upgrade head
+        working-directory: backend
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/tushare_test
       - run: pytest tests/test_unique_key_postgres_integration.py
         working-directory: backend
         env:
@@ -72,6 +78,8 @@ jobs:
       - run: npm ci
         working-directory: frontend
       - run: npm run lint
+        working-directory: frontend
+      - run: npm run audit:high
         working-directory: frontend
       - run: npm test
         working-directory: frontend
@@ -113,6 +121,8 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
+      # 默认套件全部用 page.route 伪造 HTTP，不需要后端。
+      # 需要真实库的用例以 E2E_LIVE_BACKEND=1 显式启用，此处不具备该环境。
       - run: npm run test:e2e
         working-directory: frontend
 

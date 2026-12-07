@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from app.core.execution_states import transition_allowed
 from app.models.metadata import Execution
+
+logger = logging.getLogger(__name__)
 
 
 class ExecutionProgressMixin:
@@ -99,21 +103,38 @@ class ExecutionProgressMixin:
             error_message=error_message,
         )
 
-    async def _complete(self, execution_id: UUID, **values: object) -> None:
-        await self._finish(
+    async def _complete(self, execution_id: UUID, **values: object) -> bool:
+        return await self._finish(
             execution_id,
             finished_at=datetime.now(UTC),
             last_heartbeat_at=datetime.now(UTC),
             **values,
         )
 
-    async def _finish(self, execution_id: UUID, **values: object) -> None:
+    async def _finish(self, execution_id: UUID, **values: object) -> bool:
+        """Apply a status/progress write guarded by the state machine.
+
+        The row is locked for the duration of the transaction so the status check
+        and the write are atomic: a stale sweep that read RUNNING a moment ago
+        cannot overwrite an execution that just reached SUCCESS.
+        """
         async with self._session_factory() as session, session.begin():
-            execution = await session.get(Execution, execution_id)
+            execution = await session.get(Execution, execution_id, with_for_update=True)
             if execution is None:
                 raise RuntimeError(f"Execution not found: {execution_id}")
+            target = values.get("status")
+            if target is not None and not transition_allowed(execution.status, str(target)):
+                # 被丢弃的完成事件必须留痕，否则线上只能看到"执行卡住"而查不到原因。
+                logger.warning(
+                    "refused execution %s transition %s -> %s",
+                    execution_id,
+                    execution.status,
+                    target,
+                )
+                return False
             for key, value in values.items():
                 setattr(execution, key, value)
+            return True
 
     async def set_backend_pid(self, execution_id: UUID, backend_pid: int | None) -> None:
         await self._finish(

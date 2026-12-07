@@ -8,11 +8,35 @@ from sqlalchemy import inspect
 from app.core.config import get_settings
 from app.core.database import engine
 from app.main import app
+from app.schemas.analytics import SqlParameterDefinition
+from app.services.analytics_sql_source import infer_sql_fields, preview_sql
 
 pytestmark = pytest.mark.skipif(
     os.getenv("RUN_DB_INTEGRATION") != "1",
     reason="Set RUN_DB_INTEGRATION=1 to exercise local PostgreSQL",
 )
+
+
+@pytest.mark.asyncio
+async def test_sql_dataset_join_with_terminal_semicolon_and_parameters() -> None:
+    sql = (
+        "SELECT a.*, b.name, b.market FROM tushare.pro_bar a "
+        "JOIN tushare.stock_basic b ON a.ts_code = b.ts_code "
+        "WHERE a.ts_code = '${ts_code}' AND b.market = '${market}';"
+    )
+    parameters = [
+        SqlParameterDefinition(name="ts_code", label="股票代码", data_type="text"),
+        SqlParameterDefinition(name="market", label="市场", data_type="text"),
+    ]
+    _, fields, _ = await infer_sql_fields(sql, parameters)
+    assert {"name", "market"} <= {field.source_name for field in fields}
+    preview_fields, rows = await preview_sql(
+        sql, 2, parameters, {"ts_code": "000001.SZ", "market": "主板"}
+    )
+    assert [field.source_name for field in preview_fields] == [
+        field.source_name for field in fields
+    ]
+    assert len(rows) <= 2
 
 
 @pytest.mark.asyncio

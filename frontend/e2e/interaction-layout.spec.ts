@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test'
 
 test('定时任务动态日期选项保持完整可读', async ({ page }) => {
+  test.skip(
+    !process.env.E2E_LIVE_BACKEND,
+    '需要真实 /api/apis 与 /api/schedules 数据，设置 E2E_LIVE_BACKEND=1 启用',
+  )
   await page.goto('/tasks')
   await page.getByRole('button', { name: '新建任务' }).click()
 
@@ -21,6 +25,10 @@ test('定时任务动态日期选项保持完整可读', async ({ page }) => {
 })
 
 test('日线任务允许 start_date 和 end_date 保持未设置', async ({ page }) => {
+  test.skip(
+    !process.env.E2E_LIVE_BACKEND,
+    '需要真实 /api/apis 与 /api/schedules 数据，设置 E2E_LIVE_BACKEND=1 启用',
+  )
   await page.goto('/tasks')
   await page.getByRole('button', { name: '新建任务' }).click()
 

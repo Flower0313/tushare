@@ -42,10 +42,12 @@ PublicService = Annotated[DashboardPublicationService, Depends(get_public_servic
 
 
 async def _rate_limit(request: Request, key: str, limit: int = 60) -> None:
+    # 配额按「客户端 + 看板」隔离：只按看板计数会让单个来源打满整块看板的额度，
+    # 等于对全部访客 DoS。另保留一个跨看板的客户端总量上限。
     host = request.client.host if request.client else "unknown"
     now = time.monotonic()
     async with _window_lock:
-        for identifier, ceiling in ((f"ip:{host}", 120), (f"key:{key}", limit)):
+        for identifier, ceiling in ((f"ip:{host}", 120), (f"ipkey:{host}:{key}", limit)):
             window = _windows[identifier]
             while window and now - window[0] > 60:
                 window.popleft()

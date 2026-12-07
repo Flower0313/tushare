@@ -40,6 +40,12 @@ export function DatasetWorkbenchPage() {
   const [parameters, setParameters] = useState<SqlParameterDefinition[]>([])
   const [testValues, setTestValues] = useState<Record<string, string | number | boolean | Array<string | number | boolean> | null>>({})
   const [inspect, setInspect] = useState<SqlInspectResponse | null>(null)
+  const [validatedSignature, setValidatedSignature] = useState<string | null>(null)
+  const currentSignature = JSON.stringify([sqlText, parameters])
+  const currentSignatureRef = useRef(currentSignature)
+  currentSignatureRef.current = currentSignature
+  const schemaCurrent = sourceType !== 'SQL' || validatedSignature === currentSignature
+  const visibleFields = schemaCurrent ? fields : []
   const [error, setError] = useState('')
   const [sideOpen, setSideOpen] = useState(true)
   const [sourceOpen, setSourceOpen] = useState(true)
@@ -62,6 +68,7 @@ export function DatasetWorkbenchPage() {
       setSqlText(dataset.sql_text ?? '')
       setFields(dataset.fields); setDirty(false)
       setParameters(dataset.parameters ?? [])
+      if (dataset.source_type === 'SQL') setValidatedSignature(JSON.stringify([dataset.sql_text ?? '', dataset.parameters ?? []]))
     }).catch(() => setError('数据集加载失败')).finally(() => setLoading(false))
   }, [id])
 
@@ -108,22 +115,29 @@ export function DatasetWorkbenchPage() {
 
   const checkSql = useCallback(async (preview: boolean) => {
     if (sourceType !== 'SQL') return
+    const requestedSignature = currentSignature
     setChecking(true); setError('')
     try {
       const result = await inspectSql(sqlText, preview, parameters, testValues)
+      if (requestedSignature !== currentSignatureRef.current) return
       setInspect(result)
       setFields((current) => result.fields.map((field) => current.find((old) => old.source_name === field.source_name && old.data_type === field.data_type) ?? field))
+      setValidatedSignature(requestedSignature)
       message.success(preview ? '查询预览完成' : 'SQL 校验通过')
     } catch (caught) {
+      if (requestedSignature !== currentSignatureRef.current) return
       const messageText = caught instanceof Error ? caught.message : 'SQL 校验失败'
       setError(messageText)
+      setInspect(null)
+      setValidatedSignature(null)
       focusSqlError(messageText)
     }
     finally { setChecking(false) }
-  }, [sourceType, sqlText, parameters, testValues, focusSqlError])
+  }, [sourceType, sqlText, parameters, testValues, currentSignature, focusSqlError])
 
   const save = useCallback(async () => {
     if (!name.trim()) { message.error('请输入数据集名称'); return }
+    if (sourceType === 'SQL' && !schemaCurrent) { message.error('SQL 已修改或校验失败，请重新校验后保存'); return }
     if (!fields.length) { message.error('请先校验 SQL 或选择表字段'); return }
     setSaving(true); setError('')
     try {
@@ -140,7 +154,7 @@ export function DatasetWorkbenchPage() {
       navigate('/analytics')
     } catch (caught) { setError(caught instanceof Error ? caught.message : '保存数据集失败') }
     finally { setSaving(false) }
-  }, [name, fields, description, sourceType, apiName, sqlText, parameters, id, navigate])
+  }, [name, fields, description, sourceType, apiName, sqlText, parameters, schemaCurrent, id, navigate])
 
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
@@ -178,7 +192,7 @@ export function DatasetWorkbenchPage() {
     }
     return [...grouped.entries()]
   }, [catalog, search])
-  const selectedAvailable = sourceType === 'TABLE' ? sourceFieldsList : inspect?.fields ?? []
+  const selectedAvailable = sourceType === 'TABLE' ? sourceFieldsList : schemaCurrent ? inspect?.fields ?? [] : []
 
   if (loading) return <div className="route-loading"><Spin />正在加载数据集…</div>
   return <main className="analytics-studio" aria-label="数据集工作台">
@@ -211,9 +225,9 @@ export function DatasetWorkbenchPage() {
         <div className="analytics-studio__editor-area">
           {sourceType === 'SQL' ? <CodeMirror ref={codeMirrorRef} value={sqlText} extensions={[sqlLanguage({ upperCaseKeywords: true })]} basicSetup={{ lineNumbers: true, highlightActiveLine: true, bracketMatching: true }} onChange={(value) => { setSqlText(value); setDirty(true); setInspect(null) }} height="100%" theme={dark ? 'dark' : 'light'} aria-label="SQL 编辑器" /> : <div className="analytics-studio__table-source"><DatabaseOutlined /><h2>{apiName ? `tushare.${apiName}` : '选择数据源表'}</h2><p>左侧选择已同步的接口数据表。字段不会复制，图表直接查询源表。</p><Select showSearch optionFilterProp="label" placeholder="选择接口数据表" value={apiName} onChange={(value) => { setApiName(value); setFields([]); setDirty(true) }} options={apis.filter((item) => item.status === 'ACTIVE').map((api) => ({ value: api.api_name, label: `${api.api_title} · ${api.api_name}` }))} /></div>}
         </div>
-        <div className="analytics-studio__preview"><div className="analytics-studio__section-head"><strong>结果预览 / 字段结构</strong><span>{inspect?.rows?.length ?? 0} 行 · {fields.length} 字段</span></div>
+        <div className="analytics-studio__preview"><div className="analytics-studio__section-head"><strong>结果预览 / 字段结构</strong><span>{schemaCurrent ? inspect?.rows?.length ?? 0 : 0} 行 · {visibleFields.length} 字段</span></div>
           {error && <Alert type="error" showIcon message={error} className="analytics-studio__alert" />}
-          {inspect?.rows?.length ? <Table size="small" rowKey={(_, index) => String(index)} dataSource={inspect.rows} columns={Object.keys(inspect.rows[0]).map((key) => ({ title: key, dataIndex: key, key, ellipsis: true }))} scroll={{ x: 'max-content', y: 270 }} pagination={false} /> : fields.length ? <div className="analytics-studio__field-chips">{fields.map((field) => <Tag key={field.source_name}>{field.source_name} · {field.data_type}</Tag>)}</div> : <Empty description="校验 SQL 或选择表字段后，这里会显示结构与数据预览。" />}
+          {schemaCurrent && inspect?.rows?.length ? <Table size="small" rowKey={(_, index) => String(index)} dataSource={inspect.rows} columns={Object.keys(inspect.rows[0]).map((key) => ({ title: key, dataIndex: key, key, ellipsis: true }))} scroll={{ x: 'max-content', y: 270 }} pagination={false} /> : visibleFields.length ? <div className="analytics-studio__field-chips">{visibleFields.map((field) => <Tag key={field.source_name}>{field.source_name} · {field.data_type}</Tag>)}</div> : <Empty description="校验 SQL 后，这里会显示当前查询的字段与数据预览。" />}
         </div>
       </section>
       {sideOpen && <StudioPanelResizer />}
@@ -223,9 +237,10 @@ export function DatasetWorkbenchPage() {
         <label>说明<Input.TextArea value={description} maxLength={500} rows={2} onChange={(event) => { setDescription(event.target.value); setDirty(true) }} /></label>
         <label>来源类型<Select aria-label="来源类型" value={sourceType} options={[{ label: '表数据集', value: 'TABLE' }, { label: 'SQL 数据集', value: 'SQL' }]} onChange={(value) => { setSourceType(value); setFields([]); setInspect(null); setDirty(true) }} /></label>
         {sourceType === 'SQL' && <section className="analytics-studio__sql-parameters"><div className="analytics-studio__pane-head"><strong>SQL 参数</strong><Button size="small" onClick={() => { setParameters((items) => [...items, { name: `param_${items.length + 1}`, label: '新参数', data_type: 'text', shape: 'scalar', required: false, default_value: null, allow_null: true, allow_url: false, allowed_values: null, description: '' }]); setDirty(true) }}>添加参数</Button></div><p>支持 $&#123;参数名&#125; 或 :参数名；完整的引号写法也可用。占位符不能嵌入其他文本。区间使用 $&#123;参数名_start&#125; / $&#123;参数名_end&#125;。预览测试值留空时使用默认值。</p>{parameters.map((parameter, index) => <div className="analytics-studio__parameter" key={index}><Input aria-label="参数名" value={parameter.name} placeholder="参数名" onChange={(event) => { setParameters((items) => items.map((item, pos) => pos === index ? { ...item, name: event.target.value } : item)); setDirty(true) }} /><Input aria-label="参数显示名" value={parameter.label} placeholder="显示名称" onChange={(event) => { setParameters((items) => items.map((item, pos) => pos === index ? { ...item, label: event.target.value } : item)); setDirty(true) }} /><Select aria-label="参数类型" value={parameter.data_type} options={['text', 'number', 'boolean', 'date', 'datetime'].map((value) => ({ value, label: value }))} onChange={(data_type) => { setParameters((items) => items.map((item, pos) => pos === index ? { ...item, data_type } : item)); setDirty(true) }} /><Select aria-label="参数形状" value={parameter.shape} options={[{ value: 'scalar', label: '单值' }, { value: 'list', label: '列表' }, { value: 'range', label: '区间' }]} onChange={(shape) => { setParameters((items) => items.map((item, pos) => pos === index ? { ...item, shape } : item)); setDirty(true) }} /><label>必填 <Switch checked={parameter.required} onChange={(required) => { setParameters((items) => items.map((item, pos) => pos === index ? { ...item, required } : item)); setDirty(true) }} /></label><Input aria-label="参数默认值" placeholder="默认值" value={Array.isArray(parameter.default_value) ? parameter.default_value.join(',') : String(parameter.default_value ?? '')} onChange={(event) => { const raw = event.target.value; const parse = (value: string) => parameter.data_type === 'number' ? Number(value) : parameter.data_type === 'boolean' ? value === 'true' : value; const default_value = !raw ? null : parameter.shape === 'scalar' ? parse(raw) : raw.split(',').map((item) => parse(item.trim())); setParameters((items) => items.map((item, pos) => pos === index ? { ...item, default_value } : item)); setDirty(true) }} /><Input aria-label="参数测试值" placeholder="预览测试值" value={Array.isArray(testValues[parameter.name]) ? (testValues[parameter.name] as Array<string | number | boolean>).join(',') : String(testValues[parameter.name] ?? '')} onChange={(event) => { const raw = event.target.value; const parse = (value: string) => parameter.data_type === 'number' ? Number(value) : parameter.data_type === 'boolean' ? value === 'true' : value; setTestValues((items) => { const next = { ...items }; if (!raw) delete next[parameter.name]; else next[parameter.name] = parameter.shape === 'scalar' ? parse(raw) : raw.split(',').map((item) => parse(item.trim())); return next }) }} /><Button size="small" onClick={() => insertAtCursor("$" + "{" + parameter.name + "}")}>插入占位符</Button><Button danger size="small" onClick={() => { setParameters((items) => items.filter((_, pos) => pos !== index)); setDirty(true) }}>移除</Button></div>)}</section>}
-        <div className="analytics-studio__pane-head"><strong>语义字段</strong><span>{fields.length}</span></div>
+        <div className="analytics-studio__pane-head"><strong>语义字段</strong><span>{visibleFields.length}</span></div>
+        {sourceType === 'SQL' && !schemaCurrent && <Alert type="warning" showIcon message="SQL 结构尚未校验；请校验后查看当前输出字段" />}
         {sourceType === 'TABLE' && <Select aria-label="选择字段" mode="multiple" className="analytics-studio__field-picker" value={fields.map((field) => field.source_name)} options={selectedAvailable.map((field) => ({ label: field.source_name, value: field.source_name }))} onChange={(names) => { setFields(names.map((item) => fields.find((field) => field.source_name === item) ?? selectedAvailable.find((field) => field.source_name === item)!).filter(Boolean)); setDirty(true) }} placeholder="选择字段" />}
-        <div className="analytics-studio__semantic-list">{fields.map((field) => <div key={field.source_name} className="analytics-studio__semantic-field"><code>{field.source_name}</code><Input aria-label={`${field.source_name} 显示名称`} value={field.display_name} onChange={(event) => updateField(field.source_name, { display_name: event.target.value })} /><div><Select aria-label={`${field.source_name} 字段类型`} value={field.data_type} options={[{ label: '文本', value: 'text' }, { label: '数值', value: 'number' }, { label: '日期', value: 'date' }, { label: '日期时间', value: 'datetime' }, { label: '布尔', value: 'boolean' }]} onChange={(data_type) => updateField(field.source_name, { data_type })} /><Select aria-label={`${field.source_name} 字段角色`} value={field.role} disabled={field.data_type !== 'number'} options={[{ label: '维度', value: 'dimension' }, { label: '度量', value: 'metric' }]} onChange={(role) => updateField(field.source_name, { role })} /></div><div><Select aria-label={`${field.source_name} 默认聚合`} value={field.default_aggregation} options={field.data_type === 'number' ? aggregateOptions : aggregateOptions.slice(0, 1)} onChange={(default_aggregation) => updateField(field.source_name, { default_aggregation })} /><Tooltip title="图表中是否可选"><Switch aria-label={`${field.source_name} 可见`} checked={field.visible} onChange={(visible) => updateField(field.source_name, { visible })} /></Tooltip></div></div>)}</div>
+        <div className="analytics-studio__semantic-list">{visibleFields.map((field) => <div key={field.source_name} className="analytics-studio__semantic-field"><code>{field.source_name}</code><Input aria-label={`${field.source_name} 显示名称`} value={field.display_name} onChange={(event) => updateField(field.source_name, { display_name: event.target.value })} /><div><Select aria-label={`${field.source_name} 字段类型`} value={field.data_type} options={[{ label: '文本', value: 'text' }, { label: '数值', value: 'number' }, { label: '日期', value: 'date' }, { label: '日期时间', value: 'datetime' }, { label: '布尔', value: 'boolean' }]} onChange={(data_type) => updateField(field.source_name, { data_type })} /><Select aria-label={`${field.source_name} 字段角色`} value={field.role} disabled={field.data_type !== 'number'} options={[{ label: '维度', value: 'dimension' }, { label: '度量', value: 'metric' }]} onChange={(role) => updateField(field.source_name, { role })} /></div><div><Select aria-label={`${field.source_name} 默认聚合`} value={field.default_aggregation} options={field.data_type === 'number' ? aggregateOptions : aggregateOptions.slice(0, 1)} onChange={(default_aggregation) => updateField(field.source_name, { default_aggregation })} /><Tooltip title="图表中是否可选"><Switch aria-label={`${field.source_name} 可见`} checked={field.visible} onChange={(visible) => updateField(field.source_name, { visible })} /></Tooltip></div></div>)}</div>
         <Button size="small" onClick={() => setSideOpen(!sideOpen)}>显示 / 隐藏属性</Button>
       </aside>
     </div>

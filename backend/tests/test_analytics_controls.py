@@ -1,9 +1,10 @@
 from types import SimpleNamespace
 
 import pytest
+from pydantic import ValidationError
 
 from app.core.exceptions import AnalyticsValidationError
-from app.schemas.analytics import QueryControl, QueryControlTarget
+from app.schemas.analytics import ControlPanelLayout, QueryControl, QueryControlTarget
 from app.services.analytics_controls import (
     chart_control_inputs,
     resolve_controls,
@@ -33,6 +34,21 @@ def control(name: str, *, depends_on=None, locked=False, default=None):
             )
         ],
     )
+
+
+def test_query_control_layout_defaults_and_bounds():
+    legacy = control("legacy")
+    assert legacy.width == "medium"
+    assert legacy.title_position == "top"
+    assert QueryControl.model_validate(
+        {**legacy.model_dump(), "title_position": "left"}
+    ).title_position == "left"
+    layout = ControlPanelLayout(width_px=820, height_px=260)
+    assert layout.width_px == 820 and layout.height_px == 260
+    with pytest.raises(ValidationError):
+        ControlPanelLayout(width_px=120)
+    with pytest.raises(ValidationError):
+        ControlPanelLayout(height_px=900)
 
 
 def test_cascade_cycles_are_rejected():

@@ -7,7 +7,7 @@ const control = {
   data_type: 'text', operator: 'EQ', default_value: '000001.SH', required: true,
   allow_clear: true, trigger: 'immediate', option_source: 'manual',
   option_sort_desc: false, allow_url: false, allow_viewer_edit: true,
-  locked: false, width: 'medium', position: 0,
+  locked: false, width: 'medium', title_position: 'top', position: 0,
 } satisfies QueryControl
 
 describe('draft query control values', () => {

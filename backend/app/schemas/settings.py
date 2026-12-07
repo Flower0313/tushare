@@ -18,5 +18,6 @@ class TushareTokenUpdate(BaseModel):
 class TushareTokenStatus(BaseModel):
     configured: bool
     source: str
-    token: str
+    token_masked: str
+    token_length: int
     updated_at: datetime | None = None

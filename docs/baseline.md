@@ -3,6 +3,10 @@
 Baseline captured on **2026-10-14** after the Phase 12 data-safety work, the
 Phase 12.6 verification pass and the idempotent-write convergence.
 
+Refreshed on **2026-12-07** after the pre-launch security review (operator authentication,
+masked token responses, dashboard update semantics, state-machine write guards, dependency
+remediation and deployment hardening).
+
 ## Runtime versions
 
 | Component | Verified local version |
@@ -11,17 +15,24 @@ Phase 12.6 verification pass and the idempotent-write convergence.
 | Node.js | 24.14.0 |
 | npm | 11.9.0 |
 | PostgreSQL | 17.11 x86_64-windows |
-| Alembic head | `20261009_0020` |
+| Alembic head | `20261207_0042` |
 
 ## Verification baseline
 
-- Backend unit/API suite: `157 passed, 9 skipped` (real upstream excluded; PostgreSQL
-  integration tests are skipped in this run and executed separately below).
-- PostgreSQL integration: `9 passed` against local PostgreSQL.
-- Frontend component tests: `11 passed`.
-- Browser E2E: `7 passed` with mocked HTTP APIs and no real Tushare calls.
+- Backend unit/API suite: `347 passed, 24 skipped, 3 deselected` (real upstream excluded;
+  PostgreSQL integration tests are skipped in this run and executed separately below).
+- Frontend component tests: `37 passed` across 13 files.
+- Browser E2E: `30 passed, 7 skipped`. Every test mocks HTTP via `page.route`; the 7 skipped
+  cases require a live backend with seeded `stock_basic` / `index_basic` metadata and only run
+  with `E2E_LIVE_BACKEND=1`.
+  The suite must be green on repeated runs, not just once: layout assertions poll instead of
+  sampling once (the Vite dev server compiles modules on first request, and `boundingBox()`
+  returns fractional CSS px under Windows DPI scaling), and request-count assertions compare
+  `request_id` per round instead of assuming "exactly two initial requests" — dev-mode
+  `<StrictMode>` invokes every mount effect twice. `expect: { timeout: 15_000 }` in
+  `playwright.config.ts` covers dev-server cold compile. Verified with 7 consecutive full runs.
 - Ruff, ESLint, TypeScript and Vite production build: pass.
-- `pip check` and `npm audit --audit-level=high`: pass.
+- `npm audit --audit-level=high`: 0 vulnerabilities (see `docs/dependency_security_report.md`).
 - OpenAPI generation is deterministic and checked for drift in CI.
 
 Test counts describe this baseline and may increase. CI commands, rather than these numbers,
@@ -40,6 +51,16 @@ remain the source of truth.
 - Delete, unique-key cleanup and reset require preview/confirmation workflows and audit records.
 - Replace Range uses the documented delete-then-async-sync state machine; it is not a long transaction.
 - Worker, Scheduler and Maintenance remain independently deployable processes.
+- Every non-anonymous HTTP route requires HTTP Basic operator credentials (`AUTH_USERNAME` /
+  `AUTH_PASSWORD`). `APP_ENV=production` refuses to start without them; public dashboards and
+  health probes stay anonymous. See `app/api/auth.py` and `docs/access_control.md`.
+- The Tushare token is encrypted at rest and never returned in cleartext; the API exposes only
+  `token_masked` and `token_length`.
+- Execution state writes are guarded by a transition table (`app/core/execution_states.py`):
+  terminal states cannot be overwritten by a late stale sweep or a racing worker.
+- `APP_ENV=production` requires an explicit `RUNTIME_SECRET_KEY`; the key never falls back to a
+  `DATABASE_URL`-derived value in production.
+- Database backups use `backend/tools/backup_database.py`; see `docs/backup_restore.md`.
 
 ## Dependency reproducibility
 

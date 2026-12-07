@@ -9,12 +9,13 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.auth import OperatorAuthMiddleware, ensure_auth_configured
 from app.api.error_handlers import register_exception_handlers
 from app.api.router import api_router
 from app.api.routes.health import runtime_router as runtime_health_router
 from app.core.config import get_settings
 from app.core.database import AsyncSessionFactory, dispose_engine, engine
-from app.core.logging import configure_logging
+from app.core.logging import configure_logging, log_startup_configuration
 from app.repositories.runtime_governance import ServiceHeartbeatRepository
 from app.runtime import build_execution_worker, build_request_executor
 from app.schemas.operational import ApiErrorResponse
@@ -22,7 +23,9 @@ from app.services.governance.heartbeat import ServiceHeartbeatAgent
 from app.services.scheduler.trade_calendar import TradeCalendarService
 
 settings = get_settings()
+ensure_auth_configured(settings)
 configure_logging()
+log_startup_configuration(settings)
 
 
 @asynccontextmanager
@@ -71,6 +74,8 @@ app = FastAPI(
         for code in (400, 403, 404, 409, 422, 429, 500, 502, 503, 504)
     },
 )
+# 先注册认证，再注册 CORS：后注册的中间件位于外层，保证预检请求由 CORS 先行应答。
+app.add_middleware(OperatorAuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

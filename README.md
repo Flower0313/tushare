@@ -20,9 +20,10 @@ Web、Worker、Scheduler 与 Maintenance 是可独立部署的进程。Worker �
 
 ## Quick Start
 
-要求：Python 3.12+、Node.js 20+、PostgreSQL 15+。
+要求：Python 3.12+、Node.js 20+、PostgreSQL 15+（Docker 部署固定使用 17）。
 
-1. 复制 `.env.example` 为 `.env`，填写 `DATABASE_URL` 和 `TUSHARE_TOKEN`。
+1. 复制 `.env.example` 为 `.env`，至少填写 `DATABASE_URL` 和 `TUSHARE_TOKEN`。本地开发可留空 `AUTH_USERNAME` / `AUTH_PASSWORD` 关闭认证；**生产环境必须配置，且必须设 `APP_ENV=production`**，详见 [Deployment](#deployment)。
+
 2. 初始化后端与数据库：
 
 ```powershell
@@ -47,6 +48,8 @@ npm --prefix frontend install
 
 访问前端 `http://localhost:5173`，OpenAPI 文档位于 `http://localhost:8000/docs`。
 
+> 配置了 `AUTH_USERNAME` / `AUTH_PASSWORD` 后，浏览器首次访问会弹出原生 Basic 认证框。项目没有登录页，也没有“退出登录”入口，换账号需关闭浏览器或使用无痕窗口。
+
 ## Local Development
 
 建议在不同终端分别启动，便于查看日志：
@@ -65,17 +68,31 @@ npm --prefix frontend install
 
 ## Environment Variables
 
-`.env.example` 已按 APP、DATABASE、TUSHARE、WORKER、SCHEDULER、RETRY、RATE LIMIT、数据生命周期、TRADE CALENDAR、HEALTH、RETENTION 与 FRONTEND 分区。常用配置：
+`.env.example` 已按 APP、AUTH、DATABASE、TUSHARE、WORKER、SCHEDULER、RETRY、RATE LIMIT、数据生命周期、TRADE CALENDAR、HEALTH、RETENTION 与 FRONTEND 分区。常用配置：
 
+- `APP_ENV`：`development` / `production`。设为 `production` 会启用两项强制校验（见下表）。
+- `AUTH_USERNAME`、`AUTH_PASSWORD`：HTTP Basic 操作员凭据，保护除 `/health` 与 `/api/public/**` 之外的全部路由。任一为空即关闭认证，仅限本地开发。
+- `RUNTIME_SECRET_KEY`：设置页保存的 Tushare Token 的加密密钥。`APP_ENV=production` 时必填，开发环境才回落到由 `DATABASE_URL` 派生。
 - `DATABASE_URL`：SQLAlchemy asyncpg 连接串。
-- `TUSHARE_TOKEN`：Tushare Pro Token，禁止提交版本库。
-- `RUN_EMBEDDED_WORKER`：仅用于本地开发的内嵌 Worker 开关。
+- `ANALYTICS_READ_DATABASE_URL`：SQL 数据集的独立只读角色连接串。未配置时 SQL 数据集**创建与执行一律拒绝**，不会退回写账号。
+- `TUSHARE_TOKEN`：Tushare Pro Token，禁止提交版本库。Token 只经设置页写入并加密存库，接口只回传掩码（前 4 位 + `****`）与长度。
+- `PUBLIC_APP_BASE_URL`、`PUBLIC_COOKIE_SECRET`：公开看板链接前缀与访问密码 Cookie 签名密钥。**启用看板访问密码时两者必填，且 `PUBLIC_APP_BASE_URL` 必须是 `https://` 开头**。
+- `RUN_EMBEDDED_WORKER`：仅用于本地开发的内嵌 Worker 开关，生产必须为 `false`。
 - `EXECUTION_STALE_TIMEOUT_SECONDS`：RUNNING 任务的心跳超时阈值。
 - `TUSHARE_RETRY_*`：重试次数、指数退避与 jitter。
 - `TRADE_CALENDAR_*`：本地交易日历覆盖与告警阈值。
 - `UPSTREAM_HEALTH_RETENTION_DAYS`：上游原始健康事件保留天数。
 
-完整说明和默认值以 [.env.example](.env.example) 为准。接口不会向前端返回 Token 或数据库密码。
+完整说明和默认值以 [.env.example](.env.example) 为准。凭证类字段（`TUSHARE_TOKEN`、`DATABASE_URL`、`*_PASSWORD`、`RUNTIME_SECRET_KEY`、`PUBLIC_COOKIE_SECRET`、`AUTH_PASSWORD`）在启动日志与异常栈中一律脱敏；`GET /api/settings/tushare-token` 永不回传明文。
+
+### 生产环境的两项强制校验
+
+| 条件 | 缺失时的行为 | 校验位置 |
+| --- | --- | --- |
+| `APP_ENV=production` 且 `RUNTIME_SECRET_KEY` 为空 | `Settings` 构造失败，进程启动即退出 | `backend/app/core/config.py` |
+| `APP_ENV=production` 且 `AUTH_USERNAME` / `AUTH_PASSWORD` 任一为空 | API 启动即抛 `RuntimeError` | `backend/app/api/auth.py` |
+
+第二项只放在 HTTP 入口，不放在 `Settings`：Worker / Scheduler / Maintenance 同样以 `production` 运行，但它们不服务 HTTP，不应被要求配置账号。
 
 ## Database Migration
 
@@ -105,7 +122,10 @@ SQL 数据集只允许单条只读 SELECT / WITH 查询，可使用 JOIN、子�
 - `/api/schedules`：调度 CRUD、校验、启停、立即执行与历史。
 - `/api/data`：Metadata 白名单约束下的数据浏览、删除预览、删除与范围重刷。
 - `/api/system`：服务、交易日历与上游健康状态。
+- `/api/public/**`：已发布看板的匿名只读访问（唯一不要求凭据的业务前缀）。
 - `/health`、`/health/ready`：进程与依赖健康检查。
+
+除 `/api/public/**`、`/health`、`/api/health` 与 `OPTIONS` 预检外，**所有路由（含 `/docs` 与 `/openapi.json`）都要求 HTTP Basic 凭据**，由纯 ASGI 中间件统一拦截，而不是逐个路由挂依赖 —— 避免新增路由时漏配。详见 [访问控制与部署注意](docs/access_control.md)。
 
 ## Frontend
 
@@ -165,6 +185,15 @@ SQL 编辑器不接受 `INSERT`、`UPDATE`、`DELETE`、DDL、多语句或对 `p
 .\scripts\dev.ps1 lint
 ```
 
+一条命令跑完整门禁（Ruff → Pytest → ESLint → Vitest → TypeScript + Vite Build → Playwright）：
+
+```bash
+make verify                # Linux/macOS
+pwsh -NoProfile -File .\scripts\verify.ps1   # Windows 无 make 时
+```
+
+当前基线：后端 `347 passed`（另有 PostgreSQL 集成与 `real_upstream` 默认跳过），前端组件 `37 passed`，浏览器 E2E `30 passed / 7 skipped`。最简证据保留在 [Baseline](docs/baseline.md)。
+
 Pytest marker 分为 `unit`、`integration`、`e2e` 与 `real_upstream`。普通测试默认排除真实上游：
 
 ```powershell
@@ -183,15 +212,102 @@ npm --prefix frontend run test:e2e
 
 覆盖唯一键冲突、Delete Preview/Confirm、取消保护、Reset 策略门禁、Replace Range 与 `FAILED_AFTER_DELETE` 恢复入口。CI 还会重新生成 OpenAPI/TypeScript 契约并通过 `git diff --exit-code` 阻止契约漂移。
 
+E2E 必须**可重复通过**，而不是跑一次碰巧通过。三条约束写死在用例里：
+
+- 布局断言一律用 `expect.poll` 重试，不做单次采样 —— dev server 的模块是按需编译的，`boundingBox()` 在 Windows DPI 缩放下返回小数 CSS px。
+- 请求计数断言按 `request_id` 比对“轮次”，不断言“恰好两个请求” —— dev 模式 `<StrictMode>` 会把每个挂载副作用执行两次。
+- `playwright.config.ts` 中 `expect.timeout = 15s` 用于覆盖 dev server 冷编译，不放宽任何断言条件。
+
+7 个 `test.skip` 的用例需要真实后端与已初始化的 `stock_basic` / `index_basic`，设 `E2E_LIVE_BACKEND=1` 才会执行 —— 这是如实跳过，不是伪装覆盖。
+
 后端依赖由 `backend/requirements.lock.txt` 固定；Docker 和 CI 先按锁文件安装，再以 `--no-deps` 安装本项目。更新依赖时必须显式更新锁文件并执行完整测试。普通 CI 运行 Ruff、Pytest Unit、真实 PostgreSQL Integration、ESLint、TypeScript、Vitest 和前端 Build；`real_upstream` 仍保持人工执行。
 
-## Docker
+## Deployment
+
+### 前置条件
+
+| 项 | 要求 | 说明 |
+| --- | --- | --- |
+| Docker / Compose | Docker 24+、Compose v2 | `docker compose version` 可执行；`${VAR:?}` 语法依赖 v2 |
+| PostgreSQL | 17（compose 固定 `postgres:17-alpine`；自建库 ≥ 15） | 迁移链共 42 个版本，head 为 `20261207_0042` |
+| 反向代理 | nginx / Caddy 等 | compose 只把端口绑在 `127.0.0.1`，对外暴露与 TLS 必须由它提供 |
+| Tushare | 有效 Token 与足够接口额度 | 首次建表与交易日历补齐会消耗额度 |
+| 磁盘 | 行情库按实际数据量估算 + 等量备份空间 | 日志已限 `20m × 5` / 服务，不构成主要占用 |
+| 出口网络 | 可访问 `https://api.tushare.pro` | 受限网络会导致健康检查正常但同步全失败 |
+
+### 必填环境变量
+
+生产 `.env`（与 `docker-compose.yml` 同目录）至少包含：
 
 ```bash
-docker compose up --build
+APP_ENV=production                # compose 内已固定为 production
+POSTGRES_USER=tushare             # 缺失 → compose 直接报错退出
+POSTGRES_PASSWORD=<强口令>         # 缺失 → compose 直接报错退出
+RUNTIME_SECRET_KEY=<长随机值>      # 缺失 → compose 报错 + 后端拒绝启动
+AUTH_USERNAME=<操作员账号>         # 缺失 → compose 报错 + API 拒绝启动
+AUTH_PASSWORD=<强口令>             # 缺失 → compose 报错 + API 拒绝启动
+TUSHARE_TOKEN=<Token>             # 可留空，之后在设置页加密保存
 ```
 
-Compose 包含 `postgres`、`backend`、`worker`、`scheduler`、`maintenance` 和 `frontend`。生产部署前请替换默认凭据，并由反向代理提供前端静态资源与 TLS。
+生成口令（只含 `A-Za-z0-9`，避免破坏连接串）：
+
+```bash
+openssl rand -base64 32 | tr -d '/+='
+```
+
+### 首次部署
+
+```bash
+cd <repo>
+cp .env.example .env        # 按上表填写，切勿提交
+docker compose up -d --build
+docker compose ps           # 等待 backend healthy、frontend healthy
+```
+
+1. `backend` 启动时会自动执行 `alembic upgrade head`；`worker` / `scheduler` / `maintenance` 都 `depends_on: backend: service_healthy`，因此不会在迁移完成前启动。
+2. 反代把 `https://<你的域名>/` 转发到 `127.0.0.1:5173`，`/api/` 也经由该 nginx 容器反代到 `backend:8000`（`frontend/nginx.conf` 已配置），**不要**把 `/api/` 单独指到 8000 端口。
+3. 浏览器首次访问业务页会弹 Basic 认证框。
+4. 进入“设置”页保存 Tushare Token（加密存库），或依赖 `.env` 中的 `TUSHARE_TOKEN`。
+5. 配置 SQL 数据集前，按 [SQL 数据集安全与部署](docs/analytics_sql_security.md) 创建只读登录角色并填入 `ANALYTICS_READ_DATABASE_URL`。
+6. 用 `cd backend && python tools/backup_database.py --database-url ... --dry-run` 核对备份命令，再实跑一次（见 [备份与恢复](docs/backup_restore.md)）。
+
+### 注意事项
+
+- **必须使用 HTTPS。** Basic 认证每次请求都携带口令，明文 HTTP 等于明文传输账号密码。
+- **反代不得剥离 `Authorization` 头。** 若前面还有 WAF、CDN 或二级反代，需确认它们放行该头，否则全部业务请求 401。
+- **compose 端口只绑 `127.0.0.1`。** `postgres:5432`、`backend:8000`、`frontend:5173` 都不对外，这是有意设计。若要远程直连数据库，请用 SSH 隧道而不是改绑定地址。
+- **宿主端口冲突需改映射。** 前端容器内部监听 `8080`，compose 映射到宿主 `5173`；若该端口已被占用，改 `docker-compose.yml` 里 `frontend.ports` 的宿主侧（反代目标随之调整）。同理 `5432`、`8000` 也需按宿主实际情况调整。
+- **`X-Forwarded-For` 只在可信反代下有效。** 后端以 `--forwarded-allow-ips=*` 启动，前提是 backend 端口只被同宿主 nginx 访问。一旦把 8000 端口对外暴露，必须把该值收紧为具体代理地址，否则任何人都能伪造 XFF 绕过公开看板限流。
+- **数据库口令字符集受限。** compose 用 `postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@...` 拼接连接串，口令中出现未编码的 `@ : / # ?` 会截断连接串。建议只用 `A-Za-z0-9`。
+- **`RUNTIME_SECRET_KEY` 决定已存库 Token 的密文可解性。** 更换该值会让设置页保存的 Token 失效，必须先重新保存或调用 `DELETE /api/settings/tushare-token` 回落到环境变量，再换密钥。
+- **健康检查用 `/health` 而非 `/health/ready`。** 后者依赖 Worker / Scheduler / Maintenance 心跳，而这三个服务又 `depends_on: backend: service_healthy`，用作容器探针会造成启动死锁。就绪检查请由监控系统单独调用，不要写入 compose。
+- **公开看板是匿名可读的。** 发布即等于“知道链接的人都能看”，按 key 访问。启用访问密码还需 `PUBLIC_COOKIE_SECRET` 且 `PUBLIC_APP_BASE_URL` 以 `https://` 开头，否则发布接口会拒绝。
+- **`ANALYTICS_READ_DATABASE_URL` 未配置时 SQL 数据集一律拒绝执行**（fail closed），这是刻意行为，不要用写账号代替。
+- **迁移不可盲目回滚。** `alembic downgrade` 中 `20261207_0042` 的降级不是严格互逆（4 个字段只还原 2 个），仅在明确知道后果时使用。生产回滚优先使用备份 + `alembic upgrade head`。
+- **备份不是自动的。** 仓库只提供 `backend/tools/backup_database.py` 与步骤，定时排程与 WAL 归档需在部署环境自行落实。
+
+### 备份与恢复
+
+```bash
+cd backend
+python tools/backup_database.py --database-url "$BACKUP_DATABASE_URL" --output-dir /var/backups/tushare
+pg_restore --dbname "$DATABASE_URL" --clean --if-exists --no-owner /var/backups/tushare/<dumpfile>
+alembic upgrade head && alembic current
+```
+
+口令不进入命令行：脚本拆分为 `--host/--port/--username/--dbname`，仅通过 `PGPASSWORD` 传递。完整排程建议与尚未覆盖项见 [备份与恢复](docs/backup_restore.md)。
+
+### 上线前 checklist
+
+- [ ] `.env` 六项必填变量齐全，且 `POSTGRES_PASSWORD` 只含 `A-Za-z0-9`
+- [ ] `docker compose up -d --build` 后 `ps` 全为 healthy
+- [ ] 外层反代 HTTPS 生效，未剥离 `Authorization`，`/api/` 走前端 nginx
+- [ ] `curl -u user:pass https://<域名>/api/apis` 返回 200；不带凭据返回 401
+- [ ] `curl https://<域名>/health` 匿名返回 200
+- [ ] 设置页保存 Token 后只显示掩码；`GET /api/settings/tushare-token` 无明文
+- [ ] 一笔小范围同步任务跑通，重复执行后目标表行数不变（幂等）
+- [ ] `pg_dump → pg_restore` 在测试库完整演练一次，`alembic current` 与关键表行数核对一致
+- [ ] 监控已接 `/health/ready`、trade_cal 剩余覆盖天数与上游健康事件
 
 ## Metadata Import
 
@@ -230,7 +346,13 @@ Validation Runner 根据每个 API 的 `validation_scenarios` 提交低流量验
 - UNIQUE 创建失败：先使用重复检测工具定位历史重复数据，平台不会自动删除。
 - trade_cal 告警：启动 Maintenance，由系统 Execution 补齐未来覆盖。
 - Replace Range 同步失败：在数据操作历史点击“重新同步”，不要再次执行删除。
+- `docker compose up` 报 `必须显式设置 ...`：`.env` 缺少必填变量，或 `.env` 不在 compose 同目录。
+- 启动即退出并提示 `APP_ENV=production 时必须配置 ...`：缺少 `RUNTIME_SECRET_KEY` 或认证账号。
+- 浏览器反复弹认证框、业务请求全部 401：反向代理剥离了 `Authorization` 头，或 `AUTH_USERNAME` / `AUTH_PASSWORD` 与所输不一致。
+- 公开看板限流对所有访客串联触发：反代未透传 `X-Forwarded-For`，或后端未以 `--proxy-headers` 启动。
+- 设置页保存 Token 后报解密失败：`RUNTIME_SECRET_KEY` 被更换过，重新保存 Token 或删除后回落到环境变量。
+- 发布带密码的看板被拒绝：未配置 `PUBLIC_COOKIE_SECRET`，或 `PUBLIC_APP_BASE_URL` 不是 `https://` 开头。
 
-更多文档：[Execution State Machine](docs/execution_state_machine.md)、[Error and Warning Catalog](docs/error_catalog.md)、[Engineering Risk Register](docs/engineering_risk_register.md)、[Dependency Security Report](docs/dependency_security_report.md)、[Legacy Audit](docs/legacy_audit.md) 与 [ADR](docs/adr/)。
+更多文档：[访问控制与部署注意](docs/access_control.md)、[备份与恢复](docs/backup_restore.md)、[Execution State Machine](docs/execution_state_machine.md)、[Error and Warning Catalog](docs/error_catalog.md)、[Engineering Risk Register](docs/engineering_risk_register.md)、[Dependency Security Report](docs/dependency_security_report.md)、[Legacy Audit](docs/legacy_audit.md)、[Baseline](docs/baseline.md) 与 [ADR](docs/adr/)。
 
 前端供应链高危门禁可运行 `npm run audit:high`。已评估但暂时无法升级的传递依赖必须记录在 Dependency Security Report 中，并注明实际暴露面与复查日期，不能通过 `--force` 静默绕过。

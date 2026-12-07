@@ -17,7 +17,7 @@ def test_named_values_are_bound_and_not_interpolated():
         [parameter("code")],
     )
     assert "':code'" in template.postgres_sql
-    assert "-- :ignored" in template.postgres_sql
+    assert "-- :ignored" not in template.postgres_sql
     assert "CAST($1 AS text)" in template.postgres_sql
     assert "CAST(:code AS text)" in template.sqlalchemy_sql
     assert resolve_parameter_values([parameter("code")], {"code": "x' OR true --"}) == {
@@ -90,7 +90,7 @@ def test_template_aliases_in_comments_remain_literal_and_partial_strings_are_rej
     template = compile_sql_template(
         "SELECT :code AS code /* '${code}' */ -- ${code}\n", [parameter("code")]
     )
-    assert "/* '${code}' */" in template.postgres_sql
+    assert "/* '${code}' */" not in template.postgres_sql
     with pytest.raises(AnalyticsValidationError, match="完整"):
         compile_sql_template("SELECT 'prefix${code}' AS code", [parameter("code")])
 
@@ -102,3 +102,15 @@ def test_template_aliases_in_comments_remain_literal_and_partial_strings_are_rej
 def test_template_aliases_cannot_be_used_as_identifiers(sql):
     with pytest.raises(AnalyticsValidationError):
         compile_sql_template(sql, [parameter("table")])
+
+
+def test_join_with_quoted_parameters_and_terminal_semicolon_is_derived_table_safe():
+    sql = (
+        "SELECT a.*, b.name, b.market FROM tushare.pro_bar a "
+        "JOIN tushare.stock_basic b ON a.ts_code=b.ts_code "
+        "WHERE a.ts_code='${ts_code}' AND b.market='${market}'; -- :end\n"
+    )
+    template = compile_sql_template(sql, [parameter("ts_code"), parameter("market")])
+    assert template.postgres_sql.endswith("b.market = CAST($2 AS text)")
+    assert template.sqlalchemy_sql.rstrip().endswith("CAST(:market AS text)")
+    assert ";" not in template.postgres_sql

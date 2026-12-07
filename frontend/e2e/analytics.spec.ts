@@ -102,12 +102,12 @@ test('chart filter conditions can be removed without horizontal scrolling', asyn
 
   const panel = page.locator('.analytics-studio__properties')
   await expect(page.locator('.analytics-filter-row')).toHaveCount(2)
-  expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await expect.poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.screenshot({ path: 'test-results/analytics-filter-panel-1440.png', fullPage: true })
   await page.getByRole('button', { name: '移除' }).first().click()
   await expect(page.locator('.analytics-filter-row')).toHaveCount(1)
   await page.setViewportSize({ width: 390, height: 844 })
-  expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await expect.poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.getByRole('button', { name: '移除' }).click()
   await expect(page.locator('.analytics-filter-row')).toHaveCount(0)
 })
@@ -148,8 +148,7 @@ test('mobile and dark mode keep the workspaces usable', async ({ page }) => {
   await expect(page.getByRole('main', { name: '数据集工作台' })).toBeVisible()
   await page.screenshot({ path: 'test-results/analytics-mobile-dark.png', fullPage: true })
   const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth)
-  const contentWidth = await page.evaluate(() => document.documentElement.scrollWidth)
-  expect(contentWidth).toBeLessThanOrEqual(viewportWidth)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewportWidth)
 })
 
 test('dashboard renders independent ECharts and a structured cross-tab', async ({ page }) => {

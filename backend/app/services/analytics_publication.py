@@ -213,6 +213,7 @@ class DashboardPublicationService:
             description=dashboard.description,
             updated_at=dashboard.updated_at,
             controls=controls,
+            control_panel_layout=dashboard.control_panel_layout or {},
             charts=published_charts,
             datasets=[
                 PublishedDataset.model_validate(
@@ -332,6 +333,7 @@ class DashboardPublicationService:
                 )
                 for control in snapshot.controls
             ],
+            control_panel_layout=snapshot.control_panel_layout,
             charts=[PublicChart.model_validate(chart.model_dump()) for chart in snapshot.charts],
             theme=settings.theme,
             refresh_seconds=settings.refresh_seconds,

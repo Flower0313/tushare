@@ -2,14 +2,18 @@ import { Button, message } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import type { QueryControl } from '../../api/analytics'
 import { QueryControlInput } from './QueryControlInput'
+import { QueryControlFrame } from './QueryControlFrame'
+import { ControlPanelFrame, type ControlPanelLayout } from './ControlPanelFrame'
 import type { ViewerValues } from './publicFilters'
 import '../../pages/publicDashboard.css'
 
-export function DashboardQueryControls({ dashboardId, controls, value, onApply }: {
+export function DashboardQueryControls({ dashboardId, controls, layout, value, onApply, onResize }: {
   dashboardId: number
   controls: QueryControl[]
+  layout?: ControlPanelLayout
   value: ViewerValues
   onApply: (next: ViewerValues) => void
+  onResize?: (layout: ControlPanelLayout) => void | Promise<void>
 }) {
   const [draft, setDraft] = useState<ViewerValues>(value)
   const [more, setMore] = useState(false)
@@ -51,13 +55,12 @@ export function DashboardQueryControls({ dashboardId, controls, value, onApply }
     onApply(next)
   }
 
-  return <section className="public-dashboard__filters analytics-draft-controls" aria-label="草稿查询控件">
-    <div className="public-dashboard__filter-head"><strong>查询条件</strong><span>当前生效 {Object.values(value).filter((item) => item != null && item !== '').length} 项</span><Button type="link" onClick={() => reset(false)}>一键清空</Button><Button type="link" onClick={() => reset(true)}>恢复默认</Button></div>
+  return <ControlPanelFrame layout={layout} editable={Boolean(onResize)} onResize={onResize} className="analytics-draft-controls" label="草稿查询控件">
+    <div className="public-dashboard__filter-head"><strong>查询条件</strong><span>当前生效 {Object.values(value).filter((item) => item != null && item !== '').length} 项</span>{onResize && <Button type="link" onClick={() => onResize({ width_px: null, height_px: null })}>适应画布</Button>}<Button type="link" onClick={() => reset(false)}>一键清空</Button><Button type="link" onClick={() => reset(true)}>恢复默认</Button></div>
     <div className="public-dashboard__filter-grid">{sorted.filter((_, index) => more || index < 5).map((control) =>
-      <label className={`public-filter public-filter--${control.width ?? 'medium'}`} key={control.id}>
-        <span>{control.name}{control.required ? ' *' : ''}{control.locked ? ' · 已锁定' : ''}</span>
+      <QueryControlFrame control={control} key={control.id}>
         <QueryControlInput control={control} dashboardId={dashboardId} value={draft[control.parameter_name]} allValues={draft} disabled={Boolean(control.locked)} onChange={(next) => change(control, next)} />
-      </label>)}</div>
+      </QueryControlFrame>)}</div>
     <div className="public-dashboard__filter-foot">{sorted.length > 5 && <Button type="link" onClick={() => setMore((current) => !current)}>{more ? '收起筛选' : '更多筛选'}</Button>}{sorted.some((control) => control.trigger === 'submit') && <Button type="primary" onClick={() => { if (debounce.current) window.clearTimeout(debounce.current); onApply(draft) }}>查询</Button>}</div>
-  </section>
+  </ControlPanelFrame>
 }

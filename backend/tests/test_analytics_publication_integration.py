@@ -40,7 +40,11 @@ async def test_published_version_is_immutable_and_links_can_be_revoked():
             dataset_id = dataset.json()["id"]
             board = await client.post(
                 "/api/analytics/dashboards",
-                json={"name": f"发布测试-{uuid4().hex[:8]}", "description": "旧版本"},
+                json={
+                    "name": f"发布测试-{uuid4().hex[:8]}",
+                    "description": "旧版本",
+                    "control_panel_layout": {"width_px": 820, "height_px": 260},
+                },
             )
             assert board.status_code == 201, board.text
             dashboard_id = board.json()["id"]
@@ -87,6 +91,7 @@ async def test_published_version_is_immutable_and_links_can_be_revoked():
             assert view.status_code == 200, view.text
             assert "sql_text" not in view.text
             assert view.json()["name"] == "对外指数"
+            assert view.json()["control_panel_layout"] == {"width_px": 820, "height_px": 260}
             assert view.json()["charts"][0]["grid_span"] == 2
             assert view.json()["charts"][0]["height_px"] == 420
             public_chart = view.json()["charts"][0]["public_id"]
@@ -111,6 +116,9 @@ async def test_published_version_is_immutable_and_links_can_be_revoked():
                 unchanged_chart["grid_span"],
                 unchanged_chart["height_px"],
             ) == (0, 2, 420)
+            assert (await client.get(f"/api/public/dashboards/{key}")).json()[
+                "control_panel_layout"
+            ] == {"width_px": 820, "height_px": 260}
             result = await client.post(
                 f"/api/public/dashboards/{key}/charts/{public_chart}/query", json={"values": {}}
             )

@@ -6,6 +6,7 @@ import {
   type Chart, type Dashboard, type Dataset, type QueryControl as ApiQueryControl, type SqlParameterDefinition,
 } from '../api/analytics'
 import { ManualOptionEditor } from '../components/analytics/ManualOptionEditor'
+import { QueryControlFrame } from '../components/analytics/QueryControlFrame'
 import { getJson } from '../api/client'
 import './queryControlWorkbench.css'
 
@@ -77,7 +78,7 @@ function emptyControl(): QueryControl {
     control_type: 'text', data_type: 'text', operator: 'EQ', default_value: null,
     required: false, allow_clear: true, trigger: 'immediate', option_source: 'manual',
     manual_options: [], targets: [], depends_on: [], option_sort_desc: false, allow_url: false,
-    allow_viewer_edit: true, locked: false, width: 'medium', position: 0,
+    allow_viewer_edit: true, locked: false, width: 'medium', title_position: 'top', position: 0,
   }
 }
 
@@ -154,6 +155,7 @@ export function QueryControlWorkbenchPage() {
         name: dashboard.name, description: dashboard.description,
         global_filters: dashboard.global_filters,
         query_controls: controls.map((item, position) => ({ ...item, position })),
+        control_panel_layout: dashboard.control_panel_layout,
       })
       setDashboard(result); message.success('查询控件已保存')
     } catch (cause) { setError(cause instanceof Error ? cause.message : '保存查询控件失败') }
@@ -165,7 +167,7 @@ export function QueryControlWorkbenchPage() {
     <header className="query-control-studio__bar"><Button type="text" onClick={() => navigate(`/analytics/dashboards/${dashboardId}/edit`)}>← 返回看板</Button><strong>{dashboard?.name ?? '查询控件'}</strong><span>查询控件工作台</span><Button type="primary" loading={saving} onClick={() => void save()}>保存查询控件</Button></header>
     {error && <Alert type="error" showIcon message={error} closable onClose={() => setError('')} />}
     <div className="query-control-studio__layout"><aside className="query-control-studio__list"><div className="query-control-studio__panel-head"><strong>控件列表</strong><Button size="small" onClick={add}>添加</Button></div>{controls.map((item) => <button key={item.id} type="button" className={item.id === activeId ? 'active' : ''} onClick={() => setActiveId(item.id)}>{item.name}<small>{item.parameter_name}</small></button>)}{!controls.length && <Empty description="还没有查询控件" />}</aside>
-      <section className="query-control-studio__preview"><h1>控件预览与目标关系</h1><p>控件的值只传给明确绑定的图表或 SQL 参数。保存后可在当前草稿看板预览传值效果；重新发布后外部查看页才会使用新配置。</p>{selected ? <><div className="query-control-studio__sample"><small>查看者看到的控件</small><strong>{selected.name}{selected.required ? ' *' : ''}</strong>{selected.control_type === 'compound' && selected.compound_group ? <CompoundSummary group={selected.compound_group} /> : <Input disabled placeholder={selected.control_type === 'multi_select' ? '选择多个值' : '输入查询值'} />}</div><h2>受控图表</h2><div className="query-control-studio__targets">{selected.targets.map((target, index) => <div key={`${target.chart_id}-${index}`}><strong>{charts.find((chart) => chart.id === target.chart_id)?.title ?? '图表已失效'}</strong><span>{selected.control_type === 'compound' ? '复合条件' : `${target.target_type === 'FIELD_FILTER' ? '字段筛选' : 'SQL 参数'} · ${target.target_name}`}</span></div>)}{!selected.targets.length && <Alert type="warning" showIcon message="尚未选择目标图表，保存前需要完成映射" />}</div></> : <Empty description="选择或添加控件" />}</section>
+      <section className="query-control-studio__preview"><h1>控件预览与目标关系</h1><p>控件的值只传给明确绑定的图表或 SQL 参数。保存后可在当前草稿看板预览传值效果；重新发布后外部查看页才会使用新配置。</p>{selected ? <><div className="query-control-studio__sample"><small>查看者看到的控件</small><QueryControlFrame control={selected}>{selected.control_type === 'compound' && selected.compound_group ? <CompoundSummary group={selected.compound_group} /> : <Input disabled placeholder={selected.control_type === 'multi_select' ? '选择多个值' : '输入查询值'} />}</QueryControlFrame></div><h2>受控图表</h2><div className="query-control-studio__targets">{selected.targets.map((target, index) => <div key={`${target.chart_id}-${index}`}><strong>{charts.find((chart) => chart.id === target.chart_id)?.title ?? '图表已失效'}</strong><span>{selected.control_type === 'compound' ? '复合条件' : `${target.target_type === 'FIELD_FILTER' ? '字段筛选' : 'SQL 参数'} · ${target.target_name}`}</span></div>)}{!selected.targets.length && <Alert type="warning" showIcon message="尚未选择目标图表，保存前需要完成映射" />}</div></> : <Empty description="选择或添加控件" />}</section>
       <aside className="query-control-studio__properties"><div className="query-control-studio__panel-head"><strong>控件属性</strong>{selected && <div><Button size="small" onClick={() => move(-1)}>上移</Button><Button size="small" onClick={() => move(1)}>下移</Button><Button size="small" danger onClick={remove}>删除</Button></div>}</div>{selected && <div className="query-control-studio__form">
         <label>控件名称<Input value={selected.name} onChange={(event) => change({ name: event.target.value })} /></label>
         <label>对外参数名<Input value={selected.parameter_name} onChange={(event) => change({ parameter_name: event.target.value })} /></label>
@@ -177,7 +179,8 @@ export function QueryControlWorkbenchPage() {
         </>}
         <div className="query-control-studio__switches"><label>必填 <Switch checked={selected.required} onChange={(required) => change({ required })} /></label><label>允许清空 <Switch checked={selected.allow_clear} onChange={(allow_clear) => change({ allow_clear })} /></label><label>锁定 <Switch checked={selected.locked} onChange={(locked) => change({ locked })} /></label></div>
         <label>触发方式<Select value={selected.trigger} options={[{ value: 'immediate', label: '值变化后立即查询' }, { value: 'submit', label: '点击查询后执行' }]} onChange={(trigger) => change({ trigger })} /></label>
-        <label>显示宽度<Select value={selected.width} options={[{ value: 'small', label: '窄' }, { value: 'medium', label: '标准' }, { value: 'wide', label: '宽' }]} onChange={(width) => change({ width })} /></label>
+        <label>控件宽度<Select value={selected.width} options={[{ value: 'small', label: '窄' }, { value: 'medium', label: '标准' }, { value: 'wide', label: '宽' }]} onChange={(width) => change({ width })} /></label>
+        <label>标题位置<Select aria-label="标题位置" value={selected.title_position ?? 'top'} options={[{ value: 'top', label: '输入框上方' }, { value: 'left', label: '输入框左侧' }]} onChange={(title_position) => change({ title_position })} /></label>
         {selected.control_type !== 'compound' && <label>选项来源<Select value={selected.option_source} options={[{ value: 'manual', label: '手工录入' }, { value: 'distinct', label: '目标字段自动解析' }, { value: 'dataset', label: '指定数据集' }]} onChange={(option_source) => change({ option_source })} /></label>}
         {selected.option_source === 'manual' && ['select', 'multi_select'].includes(selected.control_type) && <div><strong>手工选项</strong><ManualOptionEditor value={selected.manual_options} onChange={(manual_options) => change({ manual_options })} /></div>}
         {selected.option_source === 'dataset' && <><label>选项数据集<Select value={selected.option_dataset_id} options={datasets.map((item) => ({ value: item.id, label: item.name }))} onChange={(option_dataset_id) => change({ option_dataset_id })} /></label>{(['option_value_field', 'option_label_field'] as const).map((name) => <label key={name}>{name === 'option_value_field' ? '查询值字段' : '显示名称字段'}<Select value={selected[name]} options={datasets.find((item) => item.id === selected.option_dataset_id)?.fields.filter((field) => field.visible).map((field) => ({ value: field.source_name, label: field.display_name })) ?? []} onChange={(value) => change({ [name]: value })} /></label>)}</>}

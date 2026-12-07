@@ -1,12 +1,13 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-tushare_platform}
-      POSTGRES_USER: ${POSTGRES_USER:-tushare}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_USER: ${POSTGRES_USER:?必须显式设置 POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?必须显式设置 POSTGRES_PASSWORD，不允许使用默认口令}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -14,82 +15,123 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   backend:
     build:
       context: ./backend
+    restart: unless-stopped
     environment:
-      APP_ENV: development
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tushare}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-tushare_platform}
+      APP_ENV: production
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tushare_platform}
+      ANALYTICS_READ_DATABASE_URL: ${ANALYTICS_READ_DATABASE_URL:-}
       TUSHARE_TOKEN: ${TUSHARE_TOKEN:-}
-      RUNTIME_SECRET_KEY: ${RUNTIME_SECRET_KEY:-}
+      RUNTIME_SECRET_KEY: ${RUNTIME_SECRET_KEY:?必须显式设置 RUNTIME_SECRET_KEY}
+      AUTH_USERNAME: ${AUTH_USERNAME:?必须显式设置 AUTH_USERNAME，否则 API 会匿名可写}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:?必须显式设置 AUTH_PASSWORD，否则 API 会匿名可写}
+      PUBLIC_COOKIE_SECRET: ${PUBLIC_COOKIE_SECRET:-}
+      PUBLIC_APP_BASE_URL: ${PUBLIC_APP_BASE_URL:-}
       TUSHARE_API_BASE_URL: https://api.tushare.pro
-      CORS_ORIGINS: http://localhost:5173
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       RUN_EMBEDDED_WORKER: "false"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
-      interval: 5s
-      timeout: 3s
+      # 只用 /health（存活）；/health/ready 依赖 worker/scheduler/maintenance 心跳，
+      # 而这几个服务又 depends_on backend，用作容器探针会造成启动死锁。
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
       retries: 20
+      start_period: 30s
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   worker:
     build:
       context: ./backend
+    restart: unless-stopped
     command: ["python", "-m", "app.worker"]
     environment:
       APP_ENV: production
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tushare}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-tushare_platform}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tushare_platform}
       TUSHARE_TOKEN: ${TUSHARE_TOKEN:-}
-      RUNTIME_SECRET_KEY: ${RUNTIME_SECRET_KEY:-}
+      RUNTIME_SECRET_KEY: ${RUNTIME_SECRET_KEY:?必须显式设置 RUNTIME_SECRET_KEY}
       TUSHARE_API_BASE_URL: https://api.tushare.pro
       RUN_EMBEDDED_WORKER: "false"
     depends_on:
       backend:
         condition: service_healthy
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   scheduler:
     build:
       context: ./backend
+    restart: unless-stopped
     command: ["python", "-m", "app.scheduler"]
     environment:
       APP_ENV: production
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tushare}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-tushare_platform}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tushare_platform}
       TUSHARE_TOKEN: ${TUSHARE_TOKEN:-}
-      RUNTIME_SECRET_KEY: ${RUNTIME_SECRET_KEY:-}
+      RUNTIME_SECRET_KEY: ${RUNTIME_SECRET_KEY:?必须显式设置 RUNTIME_SECRET_KEY}
       RUN_EMBEDDED_WORKER: "false"
     depends_on:
       backend:
         condition: service_healthy
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   maintenance:
     build:
       context: ./backend
+    restart: unless-stopped
     command: ["python", "-m", "app.maintenance"]
     environment:
       APP_ENV: production
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tushare}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-tushare_platform}
-      TUSHARE_TOKEN: ${TUSHARE_TOKEN:-}
-      RUNTIME_SECRET_KEY: ${RUNTIME_SECRET_KEY:-}
-      TUSHARE_API_BASE_URL: https://api.tushare.pro
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tushare_platform}
+      RUNTIME_SECRET_KEY: ${RUNTIME_SECRET_KEY:?必须显式设置 RUNTIME_SECRET_KEY}
       RUN_EMBEDDED_WORKER: "false"
     depends_on:
       backend:
         condition: service_healthy
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   frontend:
     build:
       context: ./frontend
-    environment:
-      VITE_API_BASE_URL: http://localhost:8000/api
+      args:
+        VITE_API_BASE_URL: /api
+    restart: unless-stopped
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:8080"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "5"
 
 volumes:
   postgres_data:

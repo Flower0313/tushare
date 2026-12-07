@@ -16,6 +16,8 @@ frontend/blob-report/
 .runtime/
 .ai-memory/
 .hallmark/
+# 工作区/会话元数据（含本地记忆日志），不属于产品代码
+.workbuddy/
 postgres-data/
 local-postgres-data/
 .idea/
@@ -25,5 +27,8 @@ local-postgres-data/
 Thumbs.db
 Desktop.ini
 *.tmp
+*.tmp.*
+.tmp_*
+.tmp.*
 *.bak
 

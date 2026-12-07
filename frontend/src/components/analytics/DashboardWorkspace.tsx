@@ -13,6 +13,7 @@ import { ChartPanel } from './ChartPanel'
 import { ResizableChart } from './ResizableChart'
 import { DashboardFilterBar } from './DashboardFilterBar'
 import { DashboardQueryControls } from './DashboardQueryControls'
+import type { ControlPanelLayout } from './ControlPanelFrame'
 import { defaultControlValues, missingControlValue } from './controlDefaults'
 import type { ViewerValues } from './publicFilters'
 
@@ -161,6 +162,21 @@ export function DashboardWorkspace({ dashboards, datasets, onChanged, studio = f
     } catch (cause) { message.error(cause instanceof Error ? cause.message : '图表尺寸保存失败') }
   }
 
+  async function resizeControlPanel(layout: ControlPanelLayout) {
+    if (!current) return
+    try {
+      await updateDashboard(current.id, {
+        name: current.name,
+        description: current.description,
+        global_filters: current.global_filters,
+        query_controls: controls,
+        control_panel_layout: layout,
+      })
+      await onChanged()
+      message.success('查询控件尺寸已保存')
+    } catch (cause) { message.error(cause instanceof Error ? cause.message : '查询控件尺寸保存失败') }
+  }
+
   function showDashboardEditor(dashboard?: Dashboard) {
     setEditingDashboard(dashboard ?? null)
     setGlobalDefinitions(dashboard?.global_filters ?? [])
@@ -172,7 +188,7 @@ export function DashboardWorkspace({ dashboards, datasets, onChanged, studio = f
     setSaving(true)
     try {
       const payload = { ...values, global_filters: globalDefinitions }
-      const saved = editingDashboard ? await updateDashboard(editingDashboard.id, payload) : await createDashboard(payload)
+      const saved = editingDashboard ? await updateDashboard(editingDashboard.id, { ...payload, control_panel_layout: editingDashboard.control_panel_layout }) : await createDashboard(payload)
       await onChanged()
       setDashboardId(saved.id)
       setDashboardOpen(false)
@@ -223,7 +239,7 @@ export function DashboardWorkspace({ dashboards, datasets, onChanged, studio = f
   }
 
   return <section className={`analytics-workspace${studio ? ' analytics-workspace--studio' : ''}`}>
-    {studio ? <header className="analytics-board-studio__bar"><Button type="text" onClick={() => navigate('/analytics')}>← 返回数据看板</Button><div><strong>{current?.name ?? '看板工作台'}</strong><span>草稿画布 · 拖动图表右下角调整宽高</span></div></header> : <div className="analytics-section-head"><div><h2>数据看板</h2><p>在独立工作台中编辑看板、调整图表尺寸并发布。</p></div><Button type="primary" onClick={() => showDashboardEditor()}>新建看板</Button></div>}
+    {studio ? <header className="analytics-board-studio__bar"><Button type="text" onClick={() => navigate('/analytics')}>← 返回数据看板</Button><div><strong>{current?.name ?? '看板工作台'}</strong><span>草稿画布 · 拖动图表或查询条件面板右下角调整宽高</span></div></header> : <div className="analytics-section-head"><div><h2>数据看板</h2><p>在独立工作台中编辑看板、调整图表尺寸并发布。</p></div><Button type="primary" onClick={() => showDashboardEditor()}>新建看板</Button></div>}
     {dashboards.length ? <div className="analytics-board-layout">
       {!studio && <aside className="analytics-board-list" aria-label="看板列表">{dashboards.map((item) => <article className="analytics-board-card" key={item.id}>
         <button type="button" className="analytics-board-card__open" onClick={() => navigate(`/analytics/dashboards/${item.id}/edit`)} aria-label={`打开${item.name}工作台`}><strong>{item.name}</strong><small>{item.description || '未填写说明'}</small><span>打开工作台 →</span></button>
@@ -237,7 +253,7 @@ export function DashboardWorkspace({ dashboards, datasets, onChanged, studio = f
       <div className="analytics-board-canvas">
         {current && <div className="analytics-board-head"><div><h2>{current.name}</h2><p>{current.description || '当前看板的数据会随源表更新。'}</p><small>发布状态：{publication?.status === 'PUBLISHED' ? `已发布 · 第 ${publication.version} 版` : publication?.status === 'EXPIRED' ? '已过期' : publication?.status === 'REVOKED' ? '已取消' : '草稿'}</small></div><Space wrap><Button onClick={() => navigate(`/analytics/dashboards/${current.id}/controls`)}>查询控件</Button><Button onClick={() => showDashboardEditor(current)}>编辑看板</Button><Button danger type="text" onClick={() => removeDashboard()}>删除</Button><Button type="primary" disabled={!datasets.length} onClick={() => showChartEditor()}>添加图表</Button>{publication?.status === 'PUBLISHED' ? <><Button onClick={publishAgain}>更新发布</Button><Button onClick={() => { publishForm.setFieldsValue({ ...publication.settings, expires_at_picker: publication.settings.expires_at ? dayjs(publication.settings.expires_at) : undefined, password: undefined, remove_password: false }); setPublishOpen(true) }}>发布设置</Button><Button onClick={() => void copyLink()}>复制链接</Button><Button onClick={() => window.open(new URL(publication.public_url ?? '', location.origin).toString(), '_blank', 'noopener')}>打开发布页</Button><Button onClick={rotate}>更换链接</Button><Button danger onClick={revoke}>取消发布</Button></> : <Button type="primary" onClick={() => { publishForm.setFieldsValue({ name: publication?.settings.name || current.name, allow_url_parameters: true, allow_viewer_edit_url: true, refresh_seconds: 0, theme: 'system', show_title: true, show_updated_at: true, remove_password: false }); setPublishOpen(true) }}>发布</Button>}</Space></div>}
         {!!current?.global_filters?.length && <DashboardFilterBar key={current.id} definitions={current.global_filters} datasets={datasets} value={activeFilters} onChange={setActiveFilters} />}
-        {current && controls.length > 0 && <DashboardQueryControls key={`${current.id}:${JSON.stringify(controls)}`} dashboardId={current.id} controls={controls} value={controlValues} onApply={(next) => setControlStates((states) => ({ ...states, [current.id]: next }))} />}
+        {current && controls.length > 0 && <DashboardQueryControls key={`${current.id}:${JSON.stringify(controls)}`} dashboardId={current.id} controls={controls} layout={current.control_panel_layout} value={controlValues} onApply={(next) => setControlStates((states) => ({ ...states, [current.id]: next }))} onResize={resizeControlPanel} />}
         {error ? <Alert type="error" showIcon message="图表列表加载失败" action={<Button onClick={() => void reloadCharts()}>重试</Button>} /> : loading ? <Spin /> : charts.length ? <div className="analytics-chart-grid">{charts.map((chart) => {
           const relevant = controls.filter((control) => control.targets?.some((target) => target.chart_id === chart.id))
           const values = Object.fromEntries(relevant.map((control) => [control.parameter_name, controlValues[control.parameter_name] ?? null]))

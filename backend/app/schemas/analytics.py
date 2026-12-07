@@ -126,6 +126,7 @@ class QueryControl(BaseModel):
     allow_viewer_edit: bool = True
     locked: bool = False
     width: Literal["small", "medium", "wide"] = "medium"
+    title_position: Literal["top", "left"] = "top"
     position: int = Field(default=0, ge=0)
     relative_period: (
         Literal["last_7_days", "last_30_days", "this_month", "last_month", "this_year"] | None
@@ -220,11 +221,17 @@ class DatasetRead(DatasetCreate):
     updated_at: datetime
 
 
+class ControlPanelLayout(BaseModel):
+    width_px: int | None = Field(default=None, ge=480, le=2000)
+    height_px: int | None = Field(default=None, ge=140, le=720)
+
+
 class DashboardCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=500)
     global_filters: list[GlobalFilterDefinition] = Field(default_factory=list, max_length=12)
     query_controls: list[QueryControl] = Field(default_factory=list, max_length=30)
+    control_panel_layout: ControlPanelLayout = Field(default_factory=ControlPanelLayout)
 
     @field_validator("name")
     @classmethod
@@ -557,6 +564,7 @@ class PublicationSnapshot(BaseModel):
     updated_at: datetime
     settings: PublicationSettings | None = None
     controls: list[QueryControl]
+    control_panel_layout: ControlPanelLayout = Field(default_factory=ControlPanelLayout)
     charts: list[PublishedChart]
     datasets: list[PublishedDataset]
 
@@ -591,6 +599,7 @@ class PublicQueryControl(BaseModel):
     allow_viewer_edit: bool
     locked: bool
     width: Literal["small", "medium", "wide"]
+    title_position: Literal["top", "left"] = "top"
     position: int
     affected_charts: list[str] = Field(default_factory=list)
     compound_group: CompoundGroup | None = None
@@ -602,6 +611,7 @@ class PublicDashboard(BaseModel):
     version: int
     updated_at: datetime | None = None
     controls: list[PublicQueryControl]
+    control_panel_layout: ControlPanelLayout = Field(default_factory=ControlPanelLayout)
     charts: list[PublicChart]
     theme: Literal["light", "dark", "system"]
     refresh_seconds: int

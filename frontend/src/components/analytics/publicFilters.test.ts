@@ -7,7 +7,7 @@ const control = (overrides: Partial<PublicQueryControl> = {}): PublicQueryContro
   data_type: 'text', operator: 'IN', default_value: null, required: false,
   allow_clear: true, trigger: 'submit', option_source: 'manual', manual_options: [],
   depends_on: [], allow_url: true, allow_viewer_edit: true, locked: false,
-  width: 'medium', position: 0, ...overrides,
+  width: 'medium', title_position: 'top', position: 0, ...overrides,
 })
 
 describe('published URL parameters', () => {

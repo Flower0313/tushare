@@ -3,7 +3,9 @@ import { deleteJson, getJson, putJson } from './client'
 export interface TushareTokenStatus {
   configured: boolean
   source: 'RUNTIME_OVERRIDE' | 'ENVIRONMENT' | 'NONE'
-  token: string
+  /** 服务端只回传掩码值，真实 Token 永不离开后端进程。 */
+  token_masked: string
+  token_length: number
   updated_at: string | null
 }
 

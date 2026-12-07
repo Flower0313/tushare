@@ -54,7 +54,8 @@ test('看板列表可直接编辑、发布和删除指定看板', async ({ page 
   await page.screenshot({ path: 'test-results/analytics-dashboard-list-dark.png', fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByRole('button', { name: '编辑看板ETF 观察' })).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  // 同上：用 poll 重试，避免 dev 模式下布局尚未稳定时读到瞬时溢出。
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   await page.getByRole('button', { name: '编辑看板ETF 观察' }).click()
   await expect(page).toHaveURL(/\/analytics\/dashboards\/8\/edit/)
 })

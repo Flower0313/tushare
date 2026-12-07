@@ -12,13 +12,24 @@ from app.core.exceptions import TushareConfigurationError
 from app.repositories.runtime_secrets import RuntimeSecretRepository
 
 TUSHARE_TOKEN_SECRET_NAME = "TUSHARE_TOKEN"
+MASKED_VISIBLE_PREFIX = 4
+
+
+def mask_token(token: str) -> str:
+    """Return a display-safe representation; the raw value never leaves the process."""
+    if not token:
+        return ""
+    if len(token) <= MASKED_VISIBLE_PREFIX * 2:
+        return "****"
+    return token[:MASKED_VISIBLE_PREFIX] + "****"
 
 
 @dataclass(frozen=True)
 class TushareCredentialStatus:
     configured: bool
     source: str
-    token: str
+    token_masked: str
+    token_length: int
     updated_at: datetime | None
 
 
@@ -94,13 +105,20 @@ class TushareCredentialService:
         record = await self._repository.get(TUSHARE_TOKEN_SECRET_NAME)
         if record is not None:
             token = self._cipher.decrypt(record.encrypted_value)
-            return TushareCredentialStatus(True, "RUNTIME_OVERRIDE", token, record.updated_at)
+            return TushareCredentialStatus(
+                True,
+                "RUNTIME_OVERRIDE",
+                mask_token(token),
+                len(token),
+                record.updated_at,
+            )
         token = self._settings.tushare_token.strip()
         configured = bool(token)
         return TushareCredentialStatus(
             configured,
             "ENVIRONMENT" if configured else "NONE",
-            token,
+            mask_token(token),
+            len(token),
             None,
         )
 

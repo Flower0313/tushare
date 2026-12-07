@@ -4,6 +4,7 @@ test('看板在独立工作台拖动图表并保存宽高', async ({ page }) => 
   const board = { id: 7, name: '行情看板', description: '', global_filters: [], query_controls: [], created_at: '2026-10-25T00:00:00Z', updated_at: '2026-10-25T00:00:00Z' }
   const dataset = { id: 4, name: '股票', description: '', source_type: 'TABLE', api_name: 'stock_basic', fields: [], parameters: [] }
   let chart = { id: 9, dashboard_id: 7, dataset_id: 4, title: '股票数量', chart_type: 'number', dimension: null, metric: null, aggregation: 'COUNT', position: 0, grid_span: 1, height_px: 320, filters: [], sort_by: 'metric', sort_desc: true, top_n: 100, date_granularity: null, config: null }
+  await page.route('**/api/apis', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/analytics/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api/analytics/', '')
     if (path === 'datasets') return route.fulfill({ json: [dataset] })
@@ -63,8 +64,12 @@ test('看板在独立工作台拖动图表并保存宽高', async ({ page }) => 
   await page.screenshot({ path: 'test-results/analytics-dashboard-studio-1920-dark.png', fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(frame).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  // 390 视口下不得出现横向溢出：用 poll 重试，避免 dev 模式下字体替换/模块首编译
+  // 让布局在断言瞬间还没稳定。
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   await frame.locator('.analytics-chart__header h3').click()
   await expect(editor).toBeVisible()
-  expect((await page.getByRole('dialog', { name: '图表设置' }).boundingBox())!.width).toBeLessThanOrEqual(390)
+  // 弹窗需收进 390 视口。boundingBox 返回的是 CSS px 浮点值，Windows DPI 缩放下
+  // 整宽弹窗实测为 390.0000305175781，直接 <= 390 会因 3e-5 的误差判失败。
+  await expect.poll(async () => Math.round((await page.getByRole('dialog', { name: '图表设置' }).boundingBox())!.width)).toBeLessThanOrEqual(390)
 })

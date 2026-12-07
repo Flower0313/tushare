@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, HttpUrl
+from pydantic import Field, HttpUrl, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -73,6 +73,24 @@ class Settings(BaseSettings):
     circuit_breaker_reset_seconds: int = Field(default=30, ge=1, le=3600)
     cors_origins: str = "http://localhost:5173"
     log_level: str = "INFO"
+    auth_username: str = ""
+    auth_password: str = Field(default="", repr=False)
+
+    @model_validator(mode="after")
+    def _require_runtime_secret_in_production(self) -> "Settings":
+        # HTTP 认证由 API 入口单独校验：worker/scheduler/maintenance 同样以
+        # APP_ENV=production 运行，但它们不提供 HTTP 服务，不该被要求配置账号。
+        if self.app_env == "production" and not self.runtime_secret_key.strip():
+            raise ValueError(
+                "APP_ENV=production 时必须配置 RUNTIME_SECRET_KEY："
+                "否则运行期凭据会退化为以 DATABASE_URL 派生密钥，"
+                "数据库口令一旦轮换将使已存的 Tushare Token 密文永久失效"
+            )
+        return self
+
+    @property
+    def auth_enabled(self) -> bool:
+        return bool(self.auth_username.strip() and self.auth_password)
 
     @property
     def cors_origin_list(self) -> list[str]:

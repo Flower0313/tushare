@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
 
+// 这些用例要读真实的 /api/apis/{name} 元数据以及本地 stock_basic / index_basic 数据，
+// 无法用 page.route 伪造出参数下拉的真实选项。默认套件（CI）没有数据库，因此默认跳过；
+// 在有后端的联调环境里用 E2E_LIVE_BACKEND=1 打开。
+test.skip(
+  !process.env.E2E_LIVE_BACKEND,
+  '需要真实后端与已灌入的 stock_basic / index_basic 数据，设置 E2E_LIVE_BACKEND=1 启用',
+)
+
 interface ApiSummary {
   api_name: string
   enabled: boolean

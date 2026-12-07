@@ -1,4 +1,23 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+/**
+ * 等待请求数稳定：dev 模式下 StrictMode 会把挂载副作用执行两次，且每个图表各自
+ * 发起网络往返，到达顺序不确定。断言前必须等请求全部落地，否则会把"已经发出
+ * 但还没记录"的请求算进后续计数里，造成假失败。
+ * 要求连续 stableSamples 次采样都不变，避免恰好在两个请求的间隙里判定为稳定。
+ */
+async function waitForRequestsToSettle(page: Page, count: () => number, stableSamples = 3) {
+  let previous = -1
+  let stable = 0
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const current = count()
+    stable = current === previous ? stable + 1 : 0
+    previous = current
+    if (stable >= stableSamples) return
+    await page.waitForTimeout(100)
+  }
+}
 
 const controls = [
   { id: 'market', name: '市场', parameter_name: 'market', control_type: 'select', data_type: 'text', operator: 'EQ', default_value: '主板', required: true, allow_clear: false, trigger: 'submit', option_source: 'manual', manual_options: [{ label: '主板市场', value: '主板' }, { label: '创业板市场', value: '创业板' }], depends_on: [], allow_url: true, allow_viewer_edit: true, locked: false, width: 'medium', position: 0, affected_charts: ['chart-a'] },
@@ -35,14 +54,24 @@ test('published URL is independent and only refreshes targeted charts', async ({
   await expect(page.locator('.public-chart').first()).toHaveCSS('grid-column', 'span 12')
   await expect(page.locator('.public-chart').first()).toHaveCSS('height', '240px')
   await expect.poll(() => requests.length).toBeGreaterThanOrEqual(2)
-  expect(new Set(requestIds.slice(0, 2)).size).toBe(1)
+  await waitForRequestsToSettle(page, () => requests.length)
+  // 契约：同一轮渲染的所有图表共用同一个 request_id，而不是"前 2 个请求"，
+  // 因为 dev 模式下每个图表会各发 2 次（StrictMode），到达顺序也不保证。
+  const initialId = requestIds[0]
+  expect(new Set(requestIds).size).toBe(1)
   const initialA = requests.filter((item) => item.includes('chart-a')).length
   const initialB = requests.filter((item) => item.includes('chart-b')).length
   await page.getByRole('combobox', { name: '市场' }).click()
   await page.getByText('主板市场', { exact: true }).last().click()
   await page.locator('.public-dashboard__filter-foot button').last().click()
-  await expect.poll(() => requests.filter((item) => item.includes('chart-a')).length).toBe(initialA + 1)
-  await expect.poll(() => requests.filter((item) => item.includes('chart-b')).length).toBe(initialB)
+  await expect.poll(() => requestIds.some((id) => id !== initialId)).toBe(true)
+  await waitForRequestsToSettle(page, () => requests.length)
+  // 提交后新增的整轮请求里只应出现受影响的 chart-a，chart-b 一个都不能有。
+  const refreshed = requests.filter((_, index) => requestIds[index] !== initialId)
+  expect(refreshed.length).toBeGreaterThan(0)
+  expect(refreshed.every((url) => url.includes('chart-a'))).toBe(true)
+  expect(requests.filter((item) => item.includes('chart-a')).length).toBeGreaterThan(initialA)
+  expect(requests.filter((item) => item.includes('chart-b')).length).toBe(initialB)
   await page.getByRole('button', { name: '一键清空' }).click()
   await expect(page.locator('.public-dashboard__filter-foot [role="alert"]')).toContainText('请填写：市场')
   await expect(page.locator('.public-chart').filter({ hasText: '年度指标' }).getByText('请填写必填查询条件')).toHaveCount(0)

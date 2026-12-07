@@ -1908,6 +1908,13 @@ export interface components {
             /** Children */
             children: (components["schemas"]["CompoundCondition"] | components["schemas"]["CompoundGroup-Output"])[];
         };
+        /** ControlPanelLayout */
+        ControlPanelLayout: {
+            /** Width Px */
+            width_px?: number | null;
+            /** Height Px */
+            height_px?: number | null;
+        };
         /** DashboardCreate */
         DashboardCreate: {
             /** Name */
@@ -1921,6 +1928,7 @@ export interface components {
             global_filters?: components["schemas"]["GlobalFilterDefinition"][];
             /** Query Controls */
             query_controls?: components["schemas"]["QueryControl-Input"][];
+            control_panel_layout?: components["schemas"]["ControlPanelLayout"];
         };
         /** DashboardFailure */
         DashboardFailure: {
@@ -1953,6 +1961,7 @@ export interface components {
             global_filters?: components["schemas"]["GlobalFilterDefinition"][];
             /** Query Controls */
             query_controls?: components["schemas"]["QueryControl-Output"][];
+            control_panel_layout?: components["schemas"]["ControlPanelLayout"];
             /** Id */
             id: number;
             /**
@@ -3038,6 +3047,7 @@ export interface components {
             updated_at?: string | null;
             /** Controls */
             controls: components["schemas"]["PublicQueryControl"][];
+            control_panel_layout?: components["schemas"]["ControlPanelLayout"];
             /** Charts */
             charts: components["schemas"]["PublicChart"][];
             /**
@@ -3135,6 +3145,12 @@ export interface components {
              * @enum {string}
              */
             width: "small" | "medium" | "wide";
+            /**
+             * Title Position
+             * @default top
+             * @enum {string}
+             */
+            title_position: "top" | "left";
             /** Position */
             position: number;
             /** Affected Charts */
@@ -3352,6 +3368,12 @@ export interface components {
              */
             width: "small" | "medium" | "wide";
             /**
+             * Title Position
+             * @default top
+             * @enum {string}
+             */
+            title_position: "top" | "left";
+            /**
              * Position
              * @default 0
              */
@@ -3450,6 +3472,12 @@ export interface components {
              * @enum {string}
              */
             width: "small" | "medium" | "wide";
+            /**
+             * Title Position
+             * @default top
+             * @enum {string}
+             */
+            title_position: "top" | "left";
             /**
              * Position
              * @default 0
@@ -4383,8 +4411,10 @@ export interface components {
             configured: boolean;
             /** Source */
             source: string;
-            /** Token */
-            token: string;
+            /** Token Masked */
+            token_masked: string;
+            /** Token Length */
+            token_length: number;
             /** Updated At */
             updated_at?: string | null;
         };

@@ -13461,6 +13461,38 @@
         ],
         "title": "CompoundGroup"
       },
+      "ControlPanelLayout": {
+        "properties": {
+          "width_px": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 480.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Px"
+          },
+          "height_px": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 720.0,
+                "minimum": 140.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Px"
+          }
+        },
+        "type": "object",
+        "title": "ControlPanelLayout"
+      },
       "DashboardCreate": {
         "properties": {
           "name": {
@@ -13490,6 +13522,9 @@
             "type": "array",
             "maxItems": 30,
             "title": "Query Controls"
+          },
+          "control_panel_layout": {
+            "$ref": "#/components/schemas/ControlPanelLayout"
           }
         },
         "type": "object",
@@ -13568,6 +13603,9 @@
             "type": "array",
             "maxItems": 30,
             "title": "Query Controls"
+          },
+          "control_panel_layout": {
+            "$ref": "#/components/schemas/ControlPanelLayout"
           },
           "id": {
             "type": "integer",
@@ -16573,6 +16611,9 @@
             "type": "array",
             "title": "Controls"
           },
+          "control_panel_layout": {
+            "$ref": "#/components/schemas/ControlPanelLayout"
+          },
           "charts": {
             "items": {
               "$ref": "#/components/schemas/PublicChart"
@@ -16937,6 +16978,15 @@
               "wide"
             ],
             "title": "Width"
+          },
+          "title_position": {
+            "type": "string",
+            "enum": [
+              "top",
+              "left"
+            ],
+            "title": "Title Position",
+            "default": "top"
           },
           "position": {
             "type": "integer",
@@ -17582,6 +17632,15 @@
             "title": "Width",
             "default": "medium"
           },
+          "title_position": {
+            "type": "string",
+            "enum": [
+              "top",
+              "left"
+            ],
+            "title": "Title Position",
+            "default": "top"
+          },
           "position": {
             "type": "integer",
             "minimum": 0.0,
@@ -17904,6 +17963,15 @@
             ],
             "title": "Width",
             "default": "medium"
+          },
+          "title_position": {
+            "type": "string",
+            "enum": [
+              "top",
+              "left"
+            ],
+            "title": "Title Position",
+            "default": "top"
           },
           "position": {
             "type": "integer",
@@ -20447,9 +20515,13 @@
             "type": "string",
             "title": "Source"
           },
-          "token": {
+          "token_masked": {
             "type": "string",
-            "title": "Token"
+            "title": "Token Masked"
+          },
+          "token_length": {
+            "type": "integer",
+            "title": "Token Length"
           },
           "updated_at": {
             "anyOf": [
@@ -20468,7 +20540,8 @@
         "required": [
           "configured",
           "source",
-          "token"
+          "token_masked",
+          "token_length"
         ],
         "title": "TushareTokenStatus"
       },

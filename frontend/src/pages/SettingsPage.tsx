@@ -29,7 +29,6 @@ export function SettingsPage() {
     getTushareTokenStatus(controller.signal)
       .then((status) => {
         setTokenStatus(status)
-        setToken(status.token)
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) message.error((error as Error).message)
@@ -50,7 +49,7 @@ export function SettingsPage() {
     try {
       const status = await replaceTushareToken(normalized)
       setTokenStatus(status)
-      setToken(status.token)
+      setToken('')
       message.success('Tushare Token 已更新')
     } catch (error) {
       message.error((error as Error).message)
@@ -64,7 +63,7 @@ export function SettingsPage() {
     try {
       const status = await restoreEnvironmentTushareToken()
       setTokenStatus(status)
-      setToken(status.token)
+      setToken('')
       message.success(status.configured ? '已恢复服务端环境 Token' : '已移除自定义 Token')
     } catch (error) {
       message.error((error as Error).message)
@@ -102,20 +101,24 @@ export function SettingsPage() {
           </Tag>
         </div>
         <Alert
-          type="warning"
+          type="info"
           showIcon
-          message="当前 Token 将以明文显示"
-          description="保存后会在数秒内同步到独立 Worker；请只在可信设备和网络中打开此页面。"
+          message="服务端不会回显 Token 明文"
+          description="页面只显示掩码前缀；保存后会在数秒内同步到独立 Worker。需要更换时直接输入完整新 Token。"
         />
         <div className="settings-token-form">
           <label htmlFor="tushare-token">Token</label>
-          <Input
+          <Input.Password
             id="tushare-token"
             value={token}
             disabled={loading || saving || restoring}
             onChange={(event) => setToken(event.target.value)}
             onPressEnter={saveToken}
-            placeholder="请输入 Tushare Token"
+            placeholder={
+              tokenStatus?.configured
+                ? `当前：${tokenStatus.token_masked}（${tokenStatus.token_length} 位），输入新值以替换`
+                : '请输入 Tushare Token'
+            }
             autoComplete="off"
             spellCheck={false}
           />
