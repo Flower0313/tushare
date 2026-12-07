@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from tools.tushare_docs.compatibility import CompatibilityScanner
 from tools.tushare_docs.importer import MetadataMerger
 from tools.tushare_docs.parser import TushareDocumentParser
@@ -198,3 +201,65 @@ def test_scanner_requires_strategy_for_unimplemented_strategy() -> None:
     report = CompatibilityScanner().scan([record])
 
     assert report["counts"] == {"STRATEGY_REQUIRED": 1}
+
+
+def test_explicit_overrides_win_over_review_strategy_presets() -> None:
+    official = [
+        {
+            "api_name": "demo",
+            "api_title": "Demo",
+            "category": "行情数据",
+            "subcategory": "行情数据",
+            "params": [
+                {"name": "ts_code", "input_kind": "text", "constraints": {}},
+                {"name": "start_date", "input_kind": "date", "constraints": {}},
+                {"name": "end_date", "input_kind": "date", "constraints": {}},
+            ],
+            "fields": [{"name": "ts_code"}, {"name": "start_date"}],
+            "unique_keys": ["ts_code"],
+            "default_order_by": [],
+            "fetch_strategy": {"type": "single"},
+            "status": "NEEDS_REVIEW",
+        }
+    ]
+    reviews = {
+        "strategy_presets": {
+            "DATE_AND_CODE": {"type": "date_and_code", "date": {"chunk_unit": "month"}}
+        },
+        "apis": {"demo": {"unique_keys": ["ts_code"], "strategy": "DATE_AND_CODE"}},
+    }
+    overrides = {
+        "demo": {
+            "fetch_strategy": {
+                "type": "date_and_code",
+                "date": {"chunk_unit": "day", "date_format": "YYYY-MM-DD HH:mm:ss"},
+            }
+        }
+    }
+
+    result = MetadataMerger().merge(official, overrides, reviews)
+
+    strategy = result[0]["fetch_strategy"]
+    assert strategy["date"]["chunk_unit"] == "day"
+    assert strategy["date"]["date_format"] == "YYYY-MM-DD HH:mm:ss"
+
+
+def test_committed_effective_metadata_reflects_explicit_overrides() -> None:
+    root = Path(__file__).resolve().parents[1] / "metadata"
+    for stem in ("stock", "etf", "index"):
+        overrides = json.loads(
+            (root / "overrides" / f"{stem}_apis.json").read_text(encoding="utf-8")
+        )
+        effective = {
+            record["api_name"]: record
+            for record in json.loads(
+                (root / "effective" / f"{stem}_apis.json").read_text(encoding="utf-8")
+            )
+        }
+        for api_name, override in overrides.items():
+            if api_name == "__defaults__" or api_name not in effective:
+                continue
+            for key, value in override.items():
+                if key in {"param_overrides", "metadata_review"}:
+                    continue
+                assert effective[api_name].get(key) == value, (api_name, key)

@@ -320,7 +320,7 @@
 
 ### `stk_account_old` — 股票账户开户数据（旧）
 
-- 状态：VERIFIED
+- 状态：DEPRECATED
 - Maturity：VERIFIED
 - API / 分类：`stk_account_old` / 股票数据 / 参考数据
 - 参数：start_date, end_date
@@ -340,7 +340,7 @@
 - 特殊业务维度：无明确特殊维度
 - 修订/公告/版本字段：未发现
 - 复合自然键：否
-- 可安全 UPSERT：是
+- 可安全 UPSERT：否
 
 ### `stk_alert` — 交易所重点提示证券
 

@@ -27,6 +27,9 @@
       }
     }
   },
+  "bak_daily": {
+    "pagination": {"supported": true, "type": "offset_limit", "limit_param": "limit", "offset_param": "offset", "default_limit": 5000, "max_limit": 7000}
+  },
   "stock_basic": {
     "status": "ACTIVE", "metadata_review": "VERIFIED", "needs_review": false,
     "unique_keys": ["ts_code"], "fetch_strategy": {"type": "single"},

@@ -138,10 +138,9 @@ class MetadataMerger:
         effective: list[dict[str, Any]] = []
         for source in official:
             record = deepcopy(source)
-            self._apply_override(record, defaults)
-            self._apply_override(record, overrides.get(record["api_name"], {}))
             review = review_apis.get(record["api_name"])
             if review:
+                # Reviews are the document-level baseline; explicit overrides below win.
                 record["unique_keys"] = deepcopy(review["unique_keys"])
                 record["fetch_strategy"] = deepcopy(presets[review["strategy"]])
                 record["status"] = "ACTIVE"
@@ -156,6 +155,8 @@ class MetadataMerger:
                 }
                 if not record.get("default_order_by"):
                     record["default_order_by"] = self._default_order(record)
+            self._apply_override(record, defaults)
+            self._apply_override(record, overrides.get(record["api_name"], {}))
             record.setdefault("visible_by_default", record.get("status") != "DEPRECATED")
             record.setdefault(
                 "maturity",

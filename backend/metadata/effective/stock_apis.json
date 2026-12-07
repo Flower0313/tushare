@@ -3981,8 +3981,8 @@
     "source_url": "https://tushare.pro/document/2?doc_id=165",
     "source_hash": "e486231c2181f810c6c8eb11693708e8be55c7afc0066465fec5fa6628003a5f",
     "imported_at": "2026-09-29T13:11:32.631427+00:00",
-    "metadata_review": "VERIFIED",
-    "status": "ACTIVE",
+    "metadata_review": "REVIEWED",
+    "status": "DEPRECATED",
     "needs_review": false,
     "removed_from_source": false,
     "enabled": false,
@@ -4010,13 +4010,13 @@
       "doc_id": "165",
       "navigation_title": "股票开户数据（旧）"
     },
-    "visible_by_default": false,
     "maturity": "VERIFIED",
     "review_metadata": {
       "review_risk": null,
       "natural_key_status": "DOCUMENT_REVIEWED",
       "fetch_boundary_status": "DOCUMENT_REVIEWED"
     },
+    "visible_by_default": false,
     "validation_errors": []
   },
   {
@@ -16123,7 +16123,12 @@
       "trade_date"
     ],
     "pagination": {
-      "supported": false
+      "supported": true,
+      "type": "offset_limit",
+      "limit_param": "limit",
+      "offset_param": "offset",
+      "default_limit": 5000,
+      "max_limit": 7000
     },
     "fetch_strategy": {
       "type": "offset",
@@ -17396,16 +17401,12 @@
       "date": {
         "start_param": "start_date",
         "end_param": "end_date",
-        "chunk_unit": "month"
+        "chunk_unit": "day",
+        "date_format": "YYYY-MM-DD HH:mm:ss"
       },
       "code": {
         "param": "ts_code",
         "code_source": "stock_basic",
-        "source_field": "ts_code",
-        "status_field": "list_status",
-        "status_values": [
-          "L"
-        ],
         "batch_size": 1
       }
     },
@@ -26228,7 +26229,7 @@
     "documentation_url": "https://tushare.pro/document/2?doc_id=33",
     "source_url": "https://tushare.pro/document/2?doc_id=33",
     "source_hash": "b9fb68c3bd26c49c545ec96f3b9c25081204b4e4645699e914ae5279e4ef10ae",
-    "imported_at": "2026-10-22T12:21:06.606837+00:00",
+    "imported_at": "2026-12-07T14:41:26.839373+00:00",
     "metadata_review": "VERIFIED",
     "status": "ACTIVE",
     "needs_review": false,
@@ -26538,7 +26539,7 @@
       "replace_source_entry": true
     },
     "enabled": true,
-    "imported_at": "2026-10-22T12:21:06.607138+00:00",
+    "imported_at": "2026-12-07T14:41:26.839714+00:00",
     "source_hash": "26d32a5a46cf9ed30421ac59918ae574b8db424d2ad2993fabfe8537503b4fa5",
     "validation_errors": []
   }

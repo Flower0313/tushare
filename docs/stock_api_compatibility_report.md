@@ -4,8 +4,8 @@
 
 ## 汇总
 
-- GENERIC_COMPATIBLE: 93
-- MANUAL_REVIEW: 9
+- GENERIC_COMPATIBLE: 92
+- MANUAL_REVIEW: 10
 - UNSUPPORTED: 1
 
 ## 分类统计
@@ -14,8 +14,8 @@
 |---|---:|---:|
 | 两融及转融通 | GENERIC_COMPATIBLE | 4 |
 | 两融及转融通 | MANUAL_REVIEW | 3 |
-| 参考数据 | GENERIC_COMPATIBLE | 14 |
-| 参考数据 | MANUAL_REVIEW | 1 |
+| 参考数据 | GENERIC_COMPATIBLE | 13 |
+| 参考数据 | MANUAL_REVIEW | 2 |
 | 基础数据 | GENERIC_COMPATIBLE | 13 |
 | 打板专题数据 | GENERIC_COMPATIBLE | 19 |
 | 打板专题数据 | MANUAL_REVIEW | 3 |
@@ -50,7 +50,7 @@
 | 参考数据 | `repurchase` | 股票回购 | GENERIC_COMPATIBLE | `date_range` | Supported by the current generic engine |
 | 参考数据 | `stk_seasoned` | 股票增发 | GENERIC_COMPATIBLE | `date_and_code` | Supported by the current generic engine |
 | 参考数据 | `stk_account` | 股票账户开户数据 | MANUAL_REVIEW | `single` | Official navigation marks this interface as stopped |
-| 参考数据 | `stk_account_old` | 股票账户开户数据（旧） | GENERIC_COMPATIBLE | `date_range` | Supported by the current generic engine |
+| 参考数据 | `stk_account_old` | 股票账户开户数据（旧） | MANUAL_REVIEW | `date_range` | Official navigation marks this interface as stopped |
 | 参考数据 | `share_float` | 限售股解禁 | GENERIC_COMPATIBLE | `date_range` | Supported by the current generic engine |
 | 基础数据 | `new_share` | IPO新股列表 | GENERIC_COMPATIBLE | `date_range` | Supported by the current generic engine |
 | 基础数据 | `stock_st` | ST股票列表 | GENERIC_COMPATIBLE | `date_range` | Supported by the current generic engine |
