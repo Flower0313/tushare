@@ -523,13 +523,8 @@
       "supported": false
     },
     "fetch_strategy": {
-      "type": "code_batch",
+      "type": "single",
       "code_param": "ts_code",
-      "code_source": "etf_index",
-      "source_field": "ts_code",
-      "status_field": null,
-      "status_values": [],
-      "batch_size": 1,
       "all_codes_mode": "omit"
     },
     "default_order_by": [
@@ -764,15 +759,8 @@
       "supported": false
     },
     "fetch_strategy": {
-      "type": "code_batch",
+      "type": "single",
       "code_param": "ts_code",
-      "code_source": "etf_basic",
-      "source_field": "ts_code",
-      "status_field": "list_status",
-      "status_values": [
-        "L"
-      ],
-      "batch_size": 1,
       "all_codes_mode": "omit"
     },
     "default_order_by": [

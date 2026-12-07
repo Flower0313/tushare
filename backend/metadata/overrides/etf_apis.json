@@ -14,13 +14,13 @@
   },
   "etf_basic": {
     "status": "ACTIVE", "metadata_review": "VERIFIED", "needs_review": false, "maturity": "VERIFIED",
-    "unique_keys": ["ts_code"], "fetch_strategy": {"type": "code_batch", "code_param": "ts_code", "code_source": "etf_basic", "source_field": "ts_code", "status_field": "list_status", "status_values": ["L"], "batch_size": 1, "all_codes_mode": "omit"},
+    "unique_keys": ["ts_code"], "fetch_strategy": {"type": "single", "code_param": "ts_code", "all_codes_mode": "omit"},
     "review_metadata": {"fetch_boundary_status": "FULL_SNAPSHOT_WITHIN_LIMIT", "fetch_boundary_note": "官方说明当前 ETF 总数未超过 2000，低于单次 5000 条上限"},
     "default_order_by": [{"field": "ts_code", "direction": "asc"}]
   },
   "etf_index": {
     "status": "ACTIVE", "metadata_review": "VERIFIED", "needs_review": false, "maturity": "VERIFIED",
-    "unique_keys": ["ts_code"], "fetch_strategy": {"type": "code_batch", "code_param": "ts_code", "code_source": "etf_index", "source_field": "ts_code", "status_field": null, "status_values": [], "batch_size": 1, "all_codes_mode": "omit"},
+    "unique_keys": ["ts_code"], "fetch_strategy": {"type": "single", "code_param": "ts_code", "all_codes_mode": "omit"},
     "param_overrides": {"ts_code": {"constraints": {"multiple": true, "allow_all": true, "code_source": "etf_index", "code_label_fields": ["indx_name", "indx_csname"]}}},
     "review_metadata": {"fetch_boundary_status": "FULL_SNAPSHOT_WITHIN_LIMIT", "fetch_boundary_note": "官方说明当前指数列表未超过 2000，低于单次 5000 条上限"},
     "default_order_by": [{"field": "ts_code", "direction": "asc"}]

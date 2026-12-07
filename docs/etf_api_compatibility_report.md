@@ -18,8 +18,8 @@
 |---|---|---|---|---|---|
 | ETF专题 | `etf_share_size` | ETF份额规模 | GENERIC_COMPATIBLE | `date_and_code` | Supported by the current generic engine |
 | ETF专题 | `etf_mins` | ETF历史分钟行情 | GENERIC_COMPATIBLE | `date_and_code` | Supported by the current generic engine |
-| ETF专题 | `etf_index` | ETF基准指数列表 | GENERIC_COMPATIBLE | `code_batch` | Supported by the current generic engine |
-| ETF专题 | `etf_basic` | ETF基础信息 | GENERIC_COMPATIBLE | `code_batch` | Supported by the current generic engine |
+| ETF专题 | `etf_index` | ETF基准指数列表 | GENERIC_COMPATIBLE | `single` | Supported by the current generic engine |
+| ETF专题 | `etf_basic` | ETF基础信息 | GENERIC_COMPATIBLE | `single` | Supported by the current generic engine |
 | ETF专题 | `rt_etf_min` | ETF实时分钟 | GENERIC_COMPATIBLE | `code_batch` | Supported by the current generic engine |
 | ETF专题 | `rt_etf_min_daily` | ETF实时分钟-日累计 | GENERIC_COMPATIBLE | `code_batch` | Supported by the current generic engine |
 | ETF专题 | `rt_etf_sz_iopv` | ETF实时参考 | GENERIC_COMPATIBLE | `code_batch` | Supported by the current generic engine |

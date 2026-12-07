@@ -52,6 +52,31 @@ def test_etf_ts_code_selectors_use_domain_code_sources() -> None:
         assert parameter["constraints"]["code_source"] == expected_source, api_name
 
 
+def test_fetch_strategy_never_uses_its_own_table_as_code_source() -> None:
+    """A code_batch API fed from its own table can never bootstrap on a fresh install."""
+
+    def code_sources(node: object) -> set[str]:
+        found: set[str] = set()
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "code_source" and isinstance(value, str):
+                    found.add(value)
+                else:
+                    found |= code_sources(value)
+        elif isinstance(node, list):
+            for item in node:
+                found |= code_sources(item)
+        return found
+
+    for filename in ("etf_apis.json", "index_apis.json"):
+        records = json.loads(
+            (ROOT / "metadata" / "effective" / filename).read_text(encoding="utf-8")
+        )
+        for record in records:
+            sources = code_sources(record.get("fetch_strategy") or {})
+            assert record["api_name"] not in sources, record["api_name"]
+
+
 def test_index_market_ts_code_selectors_use_index_basic() -> None:
     records = json.loads(
         (ROOT / "metadata" / "effective" / "index_apis.json").read_text(encoding="utf-8")
