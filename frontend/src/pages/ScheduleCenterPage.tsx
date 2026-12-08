@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons'
-import { Button } from 'antd'
+import { Alert, Button } from 'antd'
 import { useEffect, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/ui/PageHeader'
 import { ScheduleEditorDrawer } from '../features/schedules/ScheduleEditorDrawer'
 import { ScheduleRunHistory } from '../features/schedules/ScheduleRunHistory'
@@ -10,6 +10,7 @@ import { useScheduleCenter } from '../features/schedules/useScheduleCenter'
 
 export function ScheduleCenterPage() {
   const center = useScheduleCenter()
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const opened = useRef(false)
 
@@ -30,6 +31,15 @@ export function ScheduleCenterPage() {
       actions={<Button type="primary" icon={<PlusOutlined />} onClick={center.openCreate}>新建任务</Button>}
     />
     <ScheduleTable center={center} />
+    {center.lastRunExecutionId && <Alert
+      className="schedule-run-notice"
+      type="success"
+      showIcon
+      closable
+      onClose={center.dismissLastRun}
+      message={<span>任务已提交：<code>{center.lastRunExecutionId}</code></span>}
+      action={<Button size="small" type="link" onClick={() => navigate(`/history?execution=${encodeURIComponent(center.lastRunExecutionId as string)}`)}>查看执行</Button>}
+    />}
     <ScheduleEditorDrawer center={center} />
     <ScheduleRunHistory center={center} />
   </div>

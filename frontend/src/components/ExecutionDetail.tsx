@@ -8,15 +8,26 @@ import { SectionHeader } from './ui/SectionHeader'
 import { StatusBadge } from './ui/StatusBadge'
 
 export function ExecutionDetail({ execution }: { execution: ExecutionRecord }) {
+  // 上游不返回总分片数时不能编造百分比：用不定态进度条 + 已完成量。
+  const knownTotal = Boolean(execution.pages_total && execution.pages_total > 0)
   const progress = execution.status === 'SUCCESS'
     ? 100
-    : Math.min(95, execution.pages_total ? Math.round((execution.pages_completed / execution.pages_total) * 100) : execution.pages_completed > 0 ? 65 : execution.status === 'RUNNING' ? 28 : 0)
+    : knownTotal
+      ? Math.min(95, Math.round((execution.pages_completed / (execution.pages_total as number)) * 100))
+      : 0
   const timeline = [
     { label: '已创建', time: execution.queued_at, active: true },
     { label: '工作进程已领取', time: execution.started_at, active: Boolean(execution.started_at) },
     { label: progressLabel(execution.progress_message) || '抓取与写入', time: execution.last_heartbeat_at, active: execution.pages_completed > 0 || execution.status === 'RUNNING' },
     { label: execution.status === 'SUCCESS' ? '已完成' : execution.status, time: execution.finished_at, active: Boolean(execution.finished_at) },
   ]
+
+  const isFailed = execution.status === 'FAILED' || execution.status === 'PARTIAL'
+  const failure = (execution.error_type || execution.error_message) && <section className="execution-detail__section">
+    <SectionHeader title="错误" description="可操作的解释与原始技术信息。" />
+    <ErrorMessage type={execution.error_type} raw={execution.error_message} />
+  </section>
+  const errors = execution.error_type || execution.error_message
 
   return <div className="execution-detail">
     <section className="execution-detail__section">
@@ -33,9 +44,17 @@ export function ExecutionDetail({ execution }: { execution: ExecutionRecord }) {
       </div>
     </section>
 
+    {/* A failed run answers "what broke" before it shows the timeline. */}
+    {isFailed && failure}
+
     <section className="execution-detail__section">
       <SectionHeader title="进度" description={progressLabel(execution.progress_message)} />
-      <Progress percent={progress} status={execution.status === 'FAILED' ? 'exception' : undefined} strokeColor="var(--color-accent)" />
+      {knownTotal || execution.status === 'SUCCESS'
+        ? <Progress percent={progress} status={execution.status === 'FAILED' ? 'exception' : undefined} strokeColor="var(--color-accent)" />
+        : <div className="execution-progress-unknown" role="status">
+            <span className="execution-progress-unknown__track" aria-hidden="true" />
+            <span>已完成 {formatNumber(execution.pages_completed)} 个分片 · 上游未返回总量，进度不按百分比估算</span>
+          </div>}
       <Timeline items={timeline.map((item) => ({ color: item.active ? 'var(--color-accent)' : 'var(--color-rule-strong)', children: <div className="timeline-entry"><strong>{item.label}</strong><span>{formatDateTime(item.time)}</span></div> }))} />
     </section>
 
@@ -44,10 +63,7 @@ export function ExecutionDetail({ execution }: { execution: ExecutionRecord }) {
       <div className="operational-messages">{execution.warnings.map((warning) => <WarningMessage key={`${warning.code}-${warning.message}`} code={warning.code} raw={warning.message} />)}</div>
     </section>}
 
-    {(execution.error_type || execution.error_message) && <section className="execution-detail__section">
-      <SectionHeader title="错误" description="可操作的解释与原始技术信息。" />
-      <ErrorMessage type={execution.error_type} raw={execution.error_message} />
-    </section>}
+    {errors && !isFailed && failure}
 
     <section className="execution-detail__section">
       <SectionHeader title="分片与重试" description={`完成 ${execution.pages_completed} 个分片 · 请求尝试 ${execution.attempt_count} 次 · 自动重试 ${execution.retry_count} 次`} />

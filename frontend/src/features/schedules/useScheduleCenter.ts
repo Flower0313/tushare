@@ -27,6 +27,9 @@ export function useScheduleCenter() {
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [runningId, setRunningId] = useState<string | null>(null)
   const [history, setHistory] = useState<ScheduleFire[] | null>(null)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [metadataLoading, setMetadataLoading] = useState(false)
+  const [lastRunExecutionId, setLastRunExecutionId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -39,22 +42,27 @@ export function useScheduleCenter() {
   useEffect(() => { void load() }, [load])
 
   async function selectApi(apiName: string, preserve = false) {
-    const detail = await getApiMetadata(apiName)
-    setMetadata(detail)
-    const schema = buildMetadataFormSchema(detail)
-    setStockOptions([])
-    const codeParameter = schema.parameters.find((parameter) => parameter.inputKind === 'stock_code_select')
-    if (codeParameter) void listCodeOptions(codeParameter.codeSource, codeParameter.codeLabelFields).then(setStockOptions).catch(() => setStockOptions([]))
-    if (!preserve) {
-      const parameterDefaults = defaultScheduleParameterValues(schema.parameters)
-      form.setFieldsValue({
-        ...parameterDefaults,
-        paramValues: {},
-        fields: [...new Set([...detail.effective_unique_keys, ...schema.defaultOutputFields])],
-        write_mode: 'UPSERT',
-      })
+    setMetadataLoading(true)
+    try {
+      const detail = await getApiMetadata(apiName)
+      setMetadata(detail)
+      const schema = buildMetadataFormSchema(detail)
+      setStockOptions([])
+      const codeParameter = schema.parameters.find((parameter) => parameter.inputKind === 'stock_code_select')
+      if (codeParameter) void listCodeOptions(codeParameter.codeSource, codeParameter.codeLabelFields).then(setStockOptions).catch(() => setStockOptions([]))
+      if (!preserve) {
+        const parameterDefaults = defaultScheduleParameterValues(schema.parameters)
+        form.setFieldsValue({
+          ...parameterDefaults,
+          paramValues: {},
+          fields: [...new Set([...detail.effective_unique_keys, ...schema.defaultOutputFields])],
+          write_mode: 'UPSERT',
+        })
+      }
+      return detail
+    } finally {
+      setMetadataLoading(false)
     }
-    return detail
   }
 
   function openCreate() {
@@ -64,14 +72,19 @@ export function useScheduleCenter() {
   async function openEdit(record: ScheduleRecord) {
     setEditing(record)
     const values = scheduleToFormValues(record)
-    if (record.job_type === 'API_SYNC' && record.api_name) {
-      const detail = await selectApi(record.api_name, true)
-      values.fields = [...new Set([...detail.effective_unique_keys, ...values.fields])]
-    } else {
-      setMetadata(null)
-    }
+    // Open the drawer immediately and fill the known values; the metadata request
+    // only refines the parameter schema from here on.
+    setMetadata(null)
     form.setFieldsValue(values)
     setDrawerOpen(true)
+    if (record.job_type === 'API_SYNC' && record.api_name) {
+      try {
+        const detail = await selectApi(record.api_name, true)
+        form.setFieldValue('fields', [...new Set([...detail.effective_unique_keys, ...values.fields])])
+      } catch {
+        message.error(operationError('接口元数据加载失败'))
+      }
+    }
   }
 
   async function save(values: ScheduleFormValues) {
@@ -97,12 +110,22 @@ export function useScheduleCenter() {
 
   async function runNow(id: string) {
     setRunningId(id)
-    try { const result = await runScheduleNow(id); message.success(`任务已提交：${result.execution_id}`); await load() }
+    try {
+      const result = await runScheduleNow(id)
+      setLastRunExecutionId(result.execution_id)
+      message.success(`任务已提交：${result.execution_id}`)
+      await load()
+    }
     catch { message.error(operationError('立即执行提交失败')) } finally { setRunningId(null) }
   }
 
   async function remove(id: string) { await deleteSchedule(id); await load() }
-  async function openHistory(id: string) { setHistory((await getScheduleHistory(id)).items) }
+  async function openHistory(id: string) {
+    setHistory([]); setHistoryLoading(true)
+    try { setHistory((await getScheduleHistory(id)).items) }
+    catch { message.error(operationError('触发历史加载失败')); setHistory(null) }
+    finally { setHistoryLoading(false) }
+  }
 
   function selectSqlTarget(value: string) {
     const target = sqlTargets.find((item) => `${item.schema_name}.${item.table_name}` === value)
@@ -111,9 +134,10 @@ export function useScheduleCenter() {
 
   return {
     form, items, apis, metadata, executions, stockOptions, sqlTargets, loading, drawerOpen, editing, saving,
-    togglingId, runningId, history,
+    togglingId, runningId, history, historyLoading, metadataLoading, lastRunExecutionId,
     openCreate, openEdit, selectApi, selectSqlTarget, save, toggle, runNow, remove, openHistory,
     closeEditor: () => setDrawerOpen(false), closeHistory: () => setHistory(null),
+    dismissLastRun: () => setLastRunExecutionId(null),
   }
 }
 

@@ -53,11 +53,21 @@ export function ChartPanel({ chart, globalFilters = [], controlValues = {}, bloc
   return <section className={`analytics-chart analytics-chart--${chart.chart_type}`} style={{ height: fillHeight ? '100%' : chart.height_px ?? 320, gridColumn: fillHeight ? undefined : `span ${chartColumns(chart.grid_span, chart.chart_type)}` }} aria-label={chart.title}>
     <header className="analytics-chart__header">
       <div><h3>{chart.title}</h3><span>{chart.chart_type === 'table' ? '数据明细' : chart.metric ?? chart.chart_type}</span></div>
+      <div className="analytics-chart__state" role="status" aria-live="polite">
+        {blocked ? (data ? '等待必填条件 · 显示上次结果' : '等待必填条件') : loading ? (data ? '正在更新…' : '加载中…') : error && data ? '上次成功结果' : null}
+      </div>
       {editable && <div className="analytics-chart__actions">{showEditAction && <Button size="small" type="text" onClick={onEdit}>编辑</Button>}<Button size="small" type="text" danger onClick={onDelete}>删除</Button></div>}
     </header>
     <div className="analytics-chart__body">
       {!!chart.filters?.length && <div className="analytics-chart__filters">图表筛选：{chart.filters.map((item) => `${item.field} ${item.operator} ${Array.isArray(item.value) ? item.value.join('～') : item.value ?? ''}`).join('；')}</div>}
-      {blocked ? <Alert type="warning" showIcon message="请填写此图表所需的查询条件" /> : loading && !data ? <Skeleton active paragraph={{ rows: 4 }} title={false} /> : error ? <Alert type="error" showIcon message="图表加载失败" action={<Button size="small" onClick={() => void reload()}>重试</Button>} /> : !data || (!data.points.length && !data.rows.length) ? <Empty description="当前数据集没有可展示的数据" /> : <>{loading && <span>正在更新…</span>}<ChartVisual chart={chart} data={data} /></>}
+      {blocked && !data ? <Alert type="warning" showIcon message="请填写此图表所需的查询条件" />
+        : loading && !data ? <Skeleton active paragraph={{ rows: 4 }} title={false} />
+        : error && !data ? <Alert type="error" showIcon message="图表加载失败" action={<Button size="small" onClick={() => void reload()}>重试</Button>} />
+        : !data || (!data.points.length && !data.rows.length) ? <Empty description="当前数据集没有可展示的数据" />
+        : <>
+            <ChartVisual chart={chart} data={data} />
+            {error && <p className="analytics-chart__stale">刷新失败，以下是上次成功结果 <Button size="small" type="link" onClick={() => void reload()}>重试</Button></p>}
+          </>}
     </div>
     {data?.truncated && !loading && <footer className="analytics-chart__note">结果已截断；请缩小筛选范围。</footer>}
   </section>

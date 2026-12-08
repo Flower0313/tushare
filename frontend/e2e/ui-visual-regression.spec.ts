@@ -203,6 +203,25 @@ test.describe('structure checks', () => {
     expect(styles.border).toBe('0px')
   })
 
+  test('schedule row actions stay inside the table', async ({ page }) => {
+    // Regression guard: the action column used to be 240px wide inside a fixed-layout
+    // table, so the delete button was clipped by the cell's overflow:hidden.
+    await mockApi(page)
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/tasks')
+      await expect(page.locator('.schedule-table')).toBeVisible()
+      await page.waitForTimeout(300)
+      const table = await page.locator('.schedule-table').boundingBox()
+      const actions = page.locator('.schedule-row-actions').first()
+      const box = await actions.boundingBox()
+      expect(table).not.toBeNull()
+      expect(box).not.toBeNull()
+      expect(box!.x + box!.width).toBeLessThanOrEqual(table!.x + table!.width + 1)
+      await expect(actions.getByRole('button', { name: /删除任务/ })).toBeVisible()
+    }
+  })
+
   test('401 stops the skeleton and shows an auth panel', async ({ page }) => {
     await page.route('**/api/apis', (route) => route.fulfill({ status: 401, body: '' }))
     await page.route('**/api/validations?*', (route) => route.fulfill({ status: 401, body: '' }))

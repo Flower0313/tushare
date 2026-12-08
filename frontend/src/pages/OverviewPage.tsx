@@ -1,5 +1,6 @@
-import { Skeleton } from 'antd'
+import { Button, Skeleton } from 'antd'
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { isUnauthorized } from '../api/client'
 import { getScheduleDashboard } from '../api/schedules'
 import { getSystemHealth, getTradeCalendarStatus, type SystemHealth, type TradeCalendarStatus } from '../api/system'
@@ -11,6 +12,7 @@ import { StatusBadge } from '../components/ui/StatusBadge'
 import { formatDateTime, formatNumber } from '../utils/formatters'
 
 export function OverviewPage() {
+  const navigate = useNavigate()
   const [data, setData] = useState<ScheduleDashboard | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [calendar, setCalendar] = useState<TradeCalendarStatus | null>(null)
@@ -51,6 +53,22 @@ export function OverviewPage() {
       <section className="dashboard-metric-strip" aria-label="今日运行概览">
         {([['今日计划', data.today_planned], ['今日已运行', data.today_run], ['成功', data.success], ['失败', data.failed], ['运行中', data.running], ['删除后同步失败', data.failed_after_delete], ['待生产验收', data.pending_production_validation]] as const).map(([label, value]) => <div className={`dashboard-metric${(label === '失败' || label === '删除后同步失败') && Number(value) > 0 ? ' dashboard-metric--alert' : ''}`} key={String(label)}><span>{label}</span><strong>{formatNumber(Number(value))}</strong></div>)}
       </section>
+      <section className="dashboard-table-section">
+        <SectionHeader title="最近失败任务" description="按失败时间排序，可直接进入执行详情查看错误与分片" />
+        <div className="dashboard-failure-list" role="table" aria-label="最近失败任务">
+          <div className="dashboard-failure-list__head" role="row"><span role="columnheader">接口</span><span role="columnheader">状态</span><span role="columnheader">时间</span><span role="columnheader">失败原因</span></div>
+          {data.recent_failures.map((item) => <div className="dashboard-failure-list__row" role="row" key={item.execution_id}>
+            <code role="cell">{item.api_name}</code>
+            <span role="cell"><StatusBadge value={item.status} /></span>
+            <time role="cell">{formatDateTime(item.queued_at)}</time>
+            <div className="dashboard-failure-list__reason" role="cell">
+              <span title={item.error_message ?? undefined}>{item.error_message || '暂无详细信息'}</span>
+              <Button type="link" size="small" onClick={() => navigate(`/history?execution=${encodeURIComponent(item.execution_id)}`)}>详情</Button>
+            </div>
+          </div>)}
+          {data.recent_failures.length === 0 && <div className="dashboard-failure-list__empty">最近没有失败任务</div>}
+        </div>
+      </section>
       <section className="dashboard-status-grid">
         <div className="dashboard-status-panel">
           <SectionHeader title="交易日历" description="本地 PostgreSQL 覆盖范围" />
@@ -76,16 +94,6 @@ export function OverviewPage() {
         <SectionHeader title="下一任务" description="最近即将触发的启用调度" />
         <div className="dashboard-next">
           {data.next_schedule ? <><strong>{data.next_schedule.name}</strong><code>{data.next_schedule.api_name}</code><span>{formatDateTime(data.next_schedule.next_run_at)}</span></> : <span className="inline-note">暂无已启用任务</span>}
-        </div>
-      </section>
-      <section className="dashboard-table-section">
-        <SectionHeader title="最近失败任务" description="优先处理会影响数据完整性的异常" />
-        <div className="dashboard-failure-list" role="table" aria-label="最近失败任务">
-          <div className="dashboard-failure-list__head" role="row"><span>接口</span><span>状态</span><span>时间</span><span>失败原因</span></div>
-          {data.recent_failures.map((item) => <div className="dashboard-failure-list__row" role="row" key={item.execution_id}>
-            <code>{item.api_name}</code><StatusBadge value={item.status} /><time>{formatDateTime(item.queued_at)}</time><span>{item.error_message || '暂无详细信息'}</span>
-          </div>)}
-          {data.recent_failures.length === 0 && <div className="dashboard-failure-list__empty">最近没有失败任务</div>}
         </div>
       </section>
     </>}

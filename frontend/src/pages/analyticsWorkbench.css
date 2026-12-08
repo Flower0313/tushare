@@ -27,7 +27,8 @@
 .analytics-studio__layout.properties-collapsed { grid-template-columns: 242px minmax(0, 1fr) 0; }
 .analytics-studio__layout.source-collapsed.properties-collapsed { grid-template-columns: 0 minmax(0, 1fr) 0; }
 .analytics-studio__resize-handle { position: absolute; top: 0; bottom: 0; right: calc(var(--studio-properties-width) - 3px); width: 6px; z-index: 2; cursor: col-resize; touch-action: none; }
-.analytics-studio__resize-handle:hover, .analytics-studio__resize-handle:active { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.analytics-studio__resize-handle:hover, .analytics-studio__resize-handle:active, .analytics-studio__resize-handle:focus-visible { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.analytics-studio__resize-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .analytics-studio__source, .analytics-studio__properties { min-width: 0; overflow: auto; background: var(--surface-primary); }
 .analytics-studio__source { padding: 16px 12px; border-right: 1px solid var(--studio-border); }
 .analytics-studio__properties { padding: 18px; border-left: 1px solid var(--studio-border); }

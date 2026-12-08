@@ -1,7 +1,7 @@
 import { ArrowRightOutlined, DownOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons'
 import { Input, Skeleton, Switch } from 'antd'
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { isUnauthorized } from '../api/client'
 import type { ApiMetadataSummary } from '../types/metadata'
 import { buildCatalogTree } from '../features/api-catalog/catalogTree'
@@ -20,10 +20,27 @@ const SECTION_STORAGE_KEY = 'tushare.catalog.expanded-sections'
 
 export function ApiNavigation({ apis, loading, error }: ApiNavigationProps) {
   const navigate = useNavigate()
-  const [keyword, setKeyword] = useState('')
-  const [showDeprecated, setShowDeprecated] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Browsing state lives in the URL so returning from an API detail restores it.
+  const keyword = searchParams.get('q') ?? ''
+  const showDeprecated = searchParams.get('deprecated') === '1'
   const [expandedTopics, setExpandedTopics] = useStoredSet(TOPIC_STORAGE_KEY)
   const [expandedSections, setExpandedSections] = useStoredSet(SECTION_STORAGE_KEY)
+
+  function updateQuery(next: { q?: string; deprecated?: boolean }) {
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current)
+      if (next.q !== undefined) {
+        if (next.q) params.set('q', next.q)
+        else params.delete('q')
+      }
+      if (next.deprecated !== undefined) {
+        if (next.deprecated) params.set('deprecated', '1')
+        else params.delete('deprecated')
+      }
+      return params
+    }, { replace: true })
+  }
 
   const normalizedKeyword = keyword.trim().toLowerCase()
   const topics = useMemo(() => {
@@ -51,11 +68,11 @@ export function ApiNavigation({ apis, loading, error }: ApiNavigationProps) {
           value={keyword}
           prefix={<SearchOutlined />}
           placeholder="按接口名称、中文标题或描述搜索…"
-          onChange={(event) => setKeyword(event.target.value)}
+          onChange={(event) => updateQuery({ q: event.target.value })}
         />
         <label className="catalog-deprecated-toggle">
           <span>显示已废弃接口</span>
-          <Switch size="small" checked={showDeprecated} onChange={setShowDeprecated} />
+          <Switch size="small" checked={showDeprecated} onChange={(checked) => updateQuery({ deprecated: checked })} />
         </label>
       </div>
 

@@ -12,7 +12,7 @@ const operators = [['eq', '='], ['gt', '>'], ['gte', '≥'], ['lt', '<'], ['lte'
 export function ApiDataSelector({ model }: { model: DataManagementController }) {
   return <section className="data-toolbar">
     <Select showSearch optionFilterProp="label" placeholder="选择接口" loading={model.loadingData} value={model.apiName} onChange={(value) => void model.chooseApi(value)} options={model.apis.map((api) => ({ value: api.api_name, label: `${api.api_title} · ${api.api_name}` }))} />
-    {model.data && <span className="data-summary"><code>{model.data.target_table}</code> · {formatNumber(model.data.total)} 行</span>}
+    {model.data && <span className="data-summary"><code>{model.data.target_table}</code> · 共 {formatNumber(model.data.total)} 行 · 第 {model.data.page} 页</span>}
   </section>
 }
 
@@ -20,7 +20,15 @@ export function DataBrowser({ model }: { model: DataManagementController }) {
   if (!model.apiName) return <EmptyState framed title="请先选择一个接口" description="选择接口后即可查看已同步数据并构建安全筛选条件。" />
   if (model.loadError) return <Alert type="info" showIcon message="暂无可查询数据" description="目标表可能尚未创建，或数据服务暂时不可用。完成一次同步后再试。" />
   if (!model.data) return null
-  return <Table rowKey={(_, index) => String(index)} loading={model.loadingData} locale={{ emptyText: <EmptyState title="当前条件下暂无数据" description="放宽筛选条件，或更换日期范围后重试。" /> }} columns={model.columns} dataSource={model.data.items} scroll={{ x: 'max-content' }} pagination={false} />
+  return <Table rowKey={(_, index) => String(index)} loading={model.loadingData} locale={{ emptyText: <EmptyState title="当前条件下暂无数据" description="放宽筛选条件，或更换日期范围后重试。" /> }} columns={model.columns} dataSource={model.data.items} scroll={{ x: 'max-content' }} pagination={{
+    current: model.data.page,
+    pageSize: model.data.page_size,
+    total: model.data.total,
+    showSizeChanger: true,
+    pageSizeOptions: [50, 100, 200, 500],
+    showTotal: (total, range) => `第 ${range[0]}–${range[1]} 行 / 共 ${formatNumber(total)} 行`,
+    onChange: model.changePage,
+  }} />
 }
 
 export function LifecyclePanel({ model }: { model: DataManagementController }) {

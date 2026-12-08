@@ -132,6 +132,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   }, [activeIndex, open])
 
   function handleKeyDown(event: React.KeyboardEvent) {
+    // 中文输入法组词期间的回车/方向键属于输入法，不能当作选项导航。
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       setActiveIndex((index) => (items.length ? (index + 1) % items.length : 0))
@@ -144,6 +146,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     }
   }
 
+  const activeOptionId = items.length ? `command-palette-option-${activeIndex}` : undefined
+
   return <Modal
     className="command-palette"
     rootClassName="command-palette-root"
@@ -153,6 +157,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     closable={false}
     width={560}
     destroyOnHidden
+    transitionName=""
+    maskTransitionName=""
     styles={{ body: { padding: 0 } }}
     aria-label="全局命令面板"
   >
@@ -165,17 +171,23 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         onKeyDown={handleKeyDown}
         placeholder="搜索页面、接口或执行操作"
         aria-label="搜索页面、接口或执行操作"
+        role="combobox"
+        aria-expanded
+        aria-autocomplete="list"
+        aria-controls="command-palette-list"
+        aria-activedescendant={activeOptionId}
         spellCheck={false}
       />
       <kbd>Esc</kbd>
     </div>
-    <ul className="command-palette__list" ref={listRef} role="listbox" aria-label="命令结果">
+    <ul className="command-palette__list" id="command-palette-list" ref={listRef} role="listbox" aria-label="命令结果">
       {items.length === 0 && <li className="command-palette__empty">没有匹配的页面或接口</li>}
       {items.map((item, index) => {
         const showGroup = index === 0 || items[index - 1].group !== item.group
         return <li key={item.id} role="presentation">
           {showGroup && <div className="command-palette__group">{item.group}</div>}
           <div
+            id={`command-palette-option-${index}`}
             className={index === activeIndex ? 'command-palette__item is-active' : 'command-palette__item'}
             role="option"
             aria-selected={index === activeIndex}

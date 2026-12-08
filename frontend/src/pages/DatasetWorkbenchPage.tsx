@@ -205,7 +205,7 @@ export function DatasetWorkbenchPage() {
       </div>
     </header>
     <div className={`analytics-studio__layout ${sourceOpen ? '' : 'source-collapsed'} ${sideOpen ? '' : 'properties-collapsed'}`}>
-      <aside className="analytics-studio__source">
+      <aside className="analytics-studio__source" inert={!sourceOpen}>
         <div className="analytics-studio__pane-head"><strong><DatabaseOutlined /> 数据源</strong><Button size="small" type="text" onClick={() => setSourceOpen(false)}>收起</Button></div>
         <Input prefix={<SearchOutlined />} placeholder="搜索接口或表" value={search} onChange={(event) => setSearch(event.target.value)} allowClear />
         <p className="analytics-studio__hint">{sourceType === 'SQL' ? '允许的 schema / 表 / 字段 · 双击或拖动插入' : '已登记的 tushare 表 · 点击字段添加'}</p>
@@ -230,8 +230,8 @@ export function DatasetWorkbenchPage() {
           {schemaCurrent && inspect?.rows?.length ? <Table size="small" rowKey={(_, index) => String(index)} dataSource={inspect.rows} columns={Object.keys(inspect.rows[0]).map((key) => ({ title: key, dataIndex: key, key, ellipsis: true }))} scroll={{ x: 'max-content', y: 270 }} pagination={false} /> : visibleFields.length ? <div className="analytics-studio__field-chips">{visibleFields.map((field) => <Tag key={field.source_name}>{field.source_name} · {field.data_type}</Tag>)}</div> : <Empty description="校验 SQL 后，这里会显示当前查询的字段与数据预览。" />}
         </div>
       </section>
-      {sideOpen && <StudioPanelResizer />}
-      <aside className="analytics-studio__properties">
+      {sideOpen && <StudioPanelResizer controlsId="dataset-studio-properties" />}
+      <aside className="analytics-studio__properties" id="dataset-studio-properties" inert={!sideOpen}>
         <div className="analytics-studio__pane-head"><strong>数据集属性</strong><Button size="small" type="text" onClick={() => setSideOpen(false)}>收起</Button></div>
         <label>数据集名称<Input value={name} maxLength={120} placeholder="例如：每日行情分析" onChange={(event) => { setName(event.target.value); setDirty(true) }} /></label>
         <label>说明<Input.TextArea value={description} maxLength={500} rows={2} onChange={(event) => { setDescription(event.target.value); setDirty(true) }} /></label>

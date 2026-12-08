@@ -25,7 +25,20 @@ export function treemapNodes(rows: Row[], dimensions: string[], metric = 'metric
   return root
 }
 
-export function chartOption(chart: ChartVisualSpec, data: ChartData, dark = false): EChartsCoreOption {
+export interface ChartMotion {
+  enabled: boolean
+  /** First paint duration. Same-structure data updates run slightly faster. */
+  duration: number
+}
+
+export const DEFAULT_CHART_MOTION: ChartMotion = { enabled: true, duration: 200 }
+
+export function chartOption(
+  chart: ChartVisualSpec,
+  data: ChartData,
+  dark = false,
+  motion: ChartMotion = DEFAULT_CHART_MOTION,
+): EChartsCoreOption {
   const config = chart.config as Config | null | undefined
   const theme = chartTheme(dark)
   const { ink, muted, grid } = theme
@@ -35,7 +48,11 @@ export function chartOption(chart: ChartVisualSpec, data: ChartData, dark = fals
     textStyle: { color: ink, fontFamily: 'Inter, sans-serif' },
     tooltip: { trigger: 'axis', backgroundColor: theme.tooltip, borderColor: grid, textStyle: { color: ink } },
     legend: { show: config?.show_legend ?? true, bottom: 0, textStyle: { color: muted } },
-    animationDuration: 260,
+    animation: motion.enabled,
+    animationDuration: motion.enabled ? motion.duration : 0,
+    animationDurationUpdate: motion.enabled ? 160 : 0,
+    animationEasing: 'cubicOut' as const,
+    animationEasingUpdate: 'cubicOut' as const,
   }
   const dimensions = config?.dimensions ?? (chart.dimension ? [chart.dimension] : [])
   const measures = config?.metrics?.length ? config.metrics.map((_, index) => `metric_${index}`) : ['metric_0']

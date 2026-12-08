@@ -124,16 +124,7 @@
 }
 .page-heading__actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-2); }
 .schedule-api, .cell-secondary { display: block; margin-top: 4px; color: var(--color-ink-muted); font-weight: 400; }
-.schedule-table .ant-table-cell { overflow: hidden; }
-.schedule-row-actions {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-.schedule-row-actions .ant-btn { flex: 0 0 auto; }
-.schedule-icon-action { width: var(--control-height); padding-inline: 0 !important; }
+/* Table action bars and icon buttons live in visual-system.css — one definition only. */
 .schedule-status {
   display: inline-flex;
   min-height: 1.5rem;

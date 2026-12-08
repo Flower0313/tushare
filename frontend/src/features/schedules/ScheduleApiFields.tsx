@@ -1,4 +1,4 @@
-import { Alert, Checkbox, Form, InputNumber, Radio, Select, Typography } from 'antd'
+import { Alert, Checkbox, Form, InputNumber, Radio, Select, Skeleton, Typography } from 'antd'
 import { MetadataParameterInput } from '../../components/MetadataParameterInput'
 import { buildMetadataFormSchema } from '../../services/metadataFormSchema'
 import { dynamicOptions } from './scheduleForm'
@@ -13,6 +13,7 @@ export function ScheduleApiFields({ center }: { center: ScheduleCenterController
       <Select showSearch optionFilterProp="label" options={center.apis.filter((api) => ['VERIFIED', 'PRODUCTION'].includes(api.maturity)).map((api) => ({ value: api.api_name, label: `${api.api_title} · ${api.api_name}` }))} onChange={(value) => void center.selectApi(value)} />
     </Form.Item>
     {center.metadata?.maturity === 'VERIFIED' && <Alert type="warning" showIcon message="该接口已完成元数据验证，但尚未完成完整生产验收。" />}
+    {!center.metadata && center.metadataLoading && <Skeleton active paragraph={{ rows: 5 }} />}
     {center.metadata && schema && <>
       <Typography.Title level={5}>参数</Typography.Title>
       <div className="schedule-params">{schema.parameters.map((parameter) => {

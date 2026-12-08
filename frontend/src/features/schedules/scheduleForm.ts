@@ -67,6 +67,45 @@ export function initialScheduleValues(): Partial<ScheduleFormValues> {
   return { job_type: 'API_SYNC', frequency: 'daily', time: defaultScheduleTime(), timezone: 'Asia/Shanghai', enabled: true, write_mode: 'UPSERT', misfire_policy: 'RUN_ONCE', max_concurrent_runs: 1 }
 }
 
+const DAILY_CRON = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/
+const WEEKLY_CRON = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+([0-6])$/
+const MONTHLY_CRON = /^(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+\*\s+\*$/
+
+export function cadenceFromCron(
+  expression: string,
+  executionCalendar?: 'ALL_DAYS' | 'TRADE_DAYS' | null,
+): Pick<ScheduleFormValues, 'frequency' | 'time' | 'weekday' | 'monthday' | 'cron_expression'> {
+  const trimmed = expression.trim()
+  const monthly = MONTHLY_CRON.exec(trimmed)
+  if (monthly) {
+    return {
+      frequency: 'monthly',
+      time: scheduleTime(monthly[2], monthly[1]),
+      monthday: Number(monthly[3]),
+    }
+  }
+  const weekly = WEEKLY_CRON.exec(trimmed)
+  if (weekly) {
+    return {
+      frequency: 'weekly',
+      time: scheduleTime(weekly[2], weekly[1]),
+      weekday: Number(weekly[3]),
+    }
+  }
+  const daily = DAILY_CRON.exec(trimmed)
+  if (daily) {
+    return {
+      frequency: executionCalendar === 'TRADE_DAYS' ? 'trade_days' : 'daily',
+      time: scheduleTime(daily[2], daily[1]),
+    }
+  }
+  return { frequency: 'cron', cron_expression: expression }
+}
+
+function scheduleTime(hour: string, minute: string): Dayjs {
+  return dayjs().hour(Number(hour)).minute(Number(minute)).second(0).millisecond(0)
+}
+
 export function scheduleToFormValues(record: ScheduleRecord): ScheduleFormValues {
   const paramModes: Record<string, 'fixed' | 'dynamic'> = {}
   const paramValues: Record<string, ScheduleParamValue> = {}
@@ -85,7 +124,7 @@ export function scheduleToFormValues(record: ScheduleRecord): ScheduleFormValues
     description: record.description ?? undefined,
     api_name: record.api_name ?? undefined,
     write_mode: record.job_type === 'SQL_TRANSFORM' ? 'NONE' : 'UPSERT',
-    frequency: 'cron',
+    ...cadenceFromCron(record.cron_expression, record.execution_calendar),
     target: record.target_schema && record.target_table ? `${record.target_schema}.${record.target_table}` : undefined,
     target_columns: record.target_columns ?? [],
     sql_text: record.sql_text ?? undefined,

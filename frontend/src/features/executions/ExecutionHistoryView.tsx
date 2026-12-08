@@ -1,4 +1,4 @@
-import { Button, Drawer, Select, Space, Table } from 'antd'
+import { Button, Drawer, Select, Skeleton, Space, Spin, Table } from 'antd'
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table'
 import { useMemo } from 'react'
 import { isUnauthorized } from '../../api/client'
@@ -38,15 +38,19 @@ export function ExecutionTable({ model }: { model: ExecutionHistoryController })
     [model.apis],
   )
   const columns: ColumnsType<ExecutionRecord> = [
-    { title: '开始时间', dataIndex: 'started_at', width: 126, render: (value: string | null, row) => formatDateTime(value ?? row.queued_at) },
+    // Name and status come first: on a 390px screen those two plus the row action are
+    // what a person actually needs; timestamps and volumes follow the horizontal scroll.
     { title: '接口名称', dataIndex: 'api_name', width: 150, ellipsis: true, render: (apiName: string) => apiTitles.get(apiName) ?? '—' },
-    { title: 'API', dataIndex: 'api_name', width: 136, render: (apiName: string) => <code className="api-identifier">{apiName}</code> },
-    { title: '状态', dataIndex: 'status', render: (status: ExecutionRecord['status']) => <StatusBadge value={status} /> },
-    { title: '模式', dataIndex: 'write_mode' }, { title: '页数', dataIndex: 'pages_completed' },
+    { title: '状态', dataIndex: 'status', width: 108, render: (status: ExecutionRecord['status']) => <StatusBadge value={status} /> },
+    { title: '开始时间', dataIndex: 'started_at', width: 126, render: (value: string | null, row) => formatDateTime(value ?? row.queued_at) },
+    { title: 'API', dataIndex: 'api_name', width: 136, responsive: ['md'], render: (apiName: string) => <code className="api-identifier">{apiName}</code> },
+    { title: '模式', dataIndex: 'write_mode', responsive: ['lg'] },
+    { title: '页数', dataIndex: 'pages_completed', responsive: ['lg'] },
     { title: '进度', dataIndex: 'progress_message', ellipsis: true, render: progressLabel },
-    { title: '收到', dataIndex: 'rows_received', render: formatNumber }, { title: '写入', dataIndex: 'rows_written', render: formatNumber },
-    { title: '耗时', dataIndex: 'duration_ms', render: formatDuration },
-    { title: '操作', fixed: 'right', render: (_: unknown, row) => <Button type="link" loading={model.detailLoading} onClick={() => void model.openDetail(row.execution_id)}>详情</Button> },
+    { title: '收到', dataIndex: 'rows_received', responsive: ['xl'], render: formatNumber },
+    { title: '写入', dataIndex: 'rows_written', responsive: ['xl'], render: formatNumber },
+    { title: '耗时', dataIndex: 'duration_ms', responsive: ['md'], render: formatDuration },
+    { title: '操作', fixed: 'right', width: 92, render: (_: unknown, row) => <Button type="link" loading={model.detailLoadingId === row.execution_id} onClick={() => void model.openDetail(row.execution_id)}>详情</Button> },
   ]
   function changePage(pagination: TablePaginationConfig) {
     model.setQuery((current) => ({ ...current, page: pagination.current ?? 1, pageSize: pagination.pageSize ?? 20 }))
@@ -62,18 +66,35 @@ export function ExecutionTable({ model }: { model: ExecutionHistoryController })
       onRetry={() => void model.reload()}
     />
   }
-  return <section className="table-panel"><Table<ExecutionRecord> rowKey="execution_id" loading={model.loading} columns={columns} dataSource={model.data?.items ?? []} locale={{
-    emptyText: <EmptyState title="没有匹配的执行记录" description="换一个接口或状态筛选条件，或先去任务中心提交一次同步。" />,
-  }} pagination={{ current: model.data?.page ?? model.query.page, pageSize: model.data?.page_size ?? model.query.pageSize, total: model.data?.total ?? 0, showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100], showTotal: (total) => `共 ${total} 条` }} onChange={changePage} scroll={{ x: 1220 }} /></section>
+  return <section className="table-panel">
+    <div className="table-panel__meta" role="status" aria-live="polite">
+      <span>{model.refreshing ? '正在刷新…' : model.updatedAt ? `更新于 ${model.updatedAt.toLocaleTimeString('zh-CN', { hour12: false })}` : '尚未加载'}</span>
+      {model.refreshError && <span className="table-panel__meta-error">刷新失败，正在显示上次结果</span>}
+    </div>
+    <Table<ExecutionRecord> rowKey="execution_id" loading={model.loading} columns={columns} dataSource={model.data?.items ?? []} locale={{
+      emptyText: <EmptyState title="没有匹配的执行记录" description="换一个接口或状态筛选条件，或先去任务中心提交一次同步。" />,
+    }} pagination={{ current: model.data?.page ?? model.query.page, pageSize: model.data?.page_size ?? model.query.pageSize, total: model.data?.total ?? 0, showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100], showTotal: (total) => `共 ${total} 条` }} onChange={changePage} scroll={{ x: 1220 }} /></section>
 }
 
 export function ExecutionDetailDrawer({ model }: { model: ExecutionHistoryController }) {
   const detail = model.detail
-  return <Drawer open={detail !== null} width="min(57.5rem, 100vw)" title={detail ? <div className="drawer-title"><span>执行详情</span><code>{detail.api_name}</code><StatusBadge value={detail.status} /></div> : '执行详情'} className="execution-detail-drawer" onClose={() => model.setDetail(null)} extra={<Space wrap>
-    {detail && ['PENDING', 'RUNNING'].includes(detail.status) && <Button danger loading={model.controlling} onClick={() => void model.cancel()}>取消执行</Button>}
-    {detail?.status === 'STALE' && <Button loading={model.controlling} onClick={() => void model.handleStale('requeue')}>重新排队</Button>}
-    {detail?.status === 'STALE' && <Button danger loading={model.controlling} onClick={() => void model.handleStale('fail')}>标记失败</Button>}
-    {detail?.chunks.some((chunk) => chunk.status === 'FAILED') && <Button loading={model.controlling} onClick={() => void model.retryChunks()}>重试失败分片</Button>}
-    <Button type="primary" loading={model.rerunning} onClick={() => void model.rerun()}>重新执行</Button>
-  </Space>}>{detail && <ExecutionDetail execution={detail} />}</Drawer>
+  const pending = model.detailLoadingId !== null
+  return <Drawer
+    open={detail !== null || pending}
+    width="min(57.5rem, 100vw)"
+    title={detail
+      ? <div className="drawer-title"><span>执行详情</span><code>{detail.api_name}</code><StatusBadge value={detail.status} /></div>
+      : <div className="drawer-title"><span>执行详情</span><code>{model.detailLoadingId ?? ''}</code><Spin size="small" /></div>}
+    className="execution-detail-drawer"
+    onClose={model.closeDetail}
+    extra={detail ? <Space wrap>
+      {['PENDING', 'RUNNING'].includes(detail.status) && <Button danger loading={model.controlling} onClick={() => void model.cancel()}>取消执行</Button>}
+      {detail.status === 'STALE' && <Button loading={model.controlling} onClick={() => void model.handleStale('requeue')}>重新排队</Button>}
+      {detail.status === 'STALE' && <Button danger loading={model.controlling} onClick={() => void model.handleStale('fail')}>标记失败</Button>}
+      {detail.chunks.some((chunk) => chunk.status === 'FAILED') && <Button loading={model.controlling} onClick={() => void model.retryChunks()}>重试失败分片</Button>}
+      <Button type="primary" loading={model.rerunning} onClick={() => void model.rerun()}>重新执行</Button>
+    </Space> : null}
+  >
+    {detail ? <ExecutionDetail execution={detail} /> : <Skeleton active paragraph={{ rows: 8 }} />}
+  </Drawer>
 }

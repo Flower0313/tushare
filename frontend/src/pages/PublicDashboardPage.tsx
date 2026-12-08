@@ -44,18 +44,25 @@ function PublicChartCard({ publicKey, chart, values, revision, blocked, requestI
   }, [blocked, chart.public_id, publicKey, requestKey, revision])
 
   return <section className={`public-chart public-chart--${chart.chart_type}`} style={{ height: chart.height_px ?? 320, gridColumn: `span ${chartColumns(chart.grid_span, chart.chart_type)}` }} aria-label={chart.title}>
-    <header><h2>{chart.title}</h2>{loading && data && <span>正在更新…</span>}</header>
+    <header>
+      <h2>{chart.title}</h2>
+      <span className="public-chart__state" role="status" aria-live="polite">
+        {blocked ? (data ? '缺少必填条件 · 显示上次结果' : '缺少必填条件') : loading ? (data ? '正在更新…' : '加载中…') : error && data ? '上次成功结果' : null}
+      </span>
+    </header>
     <div className="public-chart__body">
-      {blocked ? <Alert type="warning" showIcon message="请填写必填查询条件" /> : null}
-      {error ? <Alert type="error" showIcon message="此图表查询失败" description={error} /> : null}
+      {blocked && !data ? <Alert type="warning" showIcon message="请填写必填查询条件" /> : null}
+      {error && !data ? <Alert type="error" showIcon message="此图表查询失败" description={error} /> : null}
       {!data && loading ? <Skeleton active paragraph={{ rows: 4 }} /> : null}
       {data && (data.rows.length || data.points.length) ? chart.chart_type === 'pivot_table' && data.pivot ?
         <CrossTab pivot={data.pivot} /> : chart.chart_type === 'table' || chart.chart_type === 'pivot_table' ?
           <Table size="small" rowKey={(_, index) => String(index)} scroll={{ x: 'max-content', y: 350 }} pagination={false} dataSource={data.rows} columns={data.columns.map((name) => ({ title: name, dataIndex: name, key: name }))} /> : chart.chart_type === 'number' ?
             <strong className="public-chart__number">{new Intl.NumberFormat('zh-CN').format(data.points[0]?.value ?? 0)}</strong> :
-            <Suspense fallback={<Skeleton active />}><EChartRenderer chart={chart} data={data} className="public-chart__echart" /></Suspense> : !loading && !error && !blocked ? <Empty description="当前条件下没有数据" /> : null}
+            <Suspense fallback={<Skeleton active />}><EChartRenderer chart={chart} data={data} className="public-chart__echart" /></Suspense>
+        : !loading && !error && !blocked && data ? <Empty description="当前条件下没有数据" /> : null}
     </div>
     {data?.truncated && <footer>结果已截断，请缩小筛选范围。</footer>}
+    {error && data && <footer className="public-chart__stale">刷新失败，以下是上次成功结果</footer>}
   </section>
 }
 

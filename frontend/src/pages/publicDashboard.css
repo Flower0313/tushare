@@ -59,6 +59,10 @@
   .public-dashboard__canvas > * { grid-column: 1 / -1 !important; }
   .public-dashboard__header { align-items: flex-start; }
   .public-dashboard__filter-head > .ant-btn:first-of-type { margin-left: 0; }
+  /* A single value does not need a desktop-sized card on a phone (inline height wins). */
+  .public-chart--number { height: 148px !important; }
+  .public-chart--number .public-chart__body { min-height: 88px; }
+  .public-chart--number .public-chart__number { font-size: 34px; }
 }
 @media (max-width: 460px) {
   .public-filter { flex-basis: 100%; width: 100%; }

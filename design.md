@@ -20,9 +20,11 @@ At widths below 960px, the rail becomes a drawer. Panels stack into a single col
 
 ## Typography
 
-- Display and page titles: Segoe UI Variable Display, 600.
-- Interface and body copy: Segoe UI Variable Text, 400–600.
-- API names, identifiers, counts, and machine values: Cascadia Code / platform monospace, 400–600.
+Source of truth: `--font-display`, `--font-body`, `--font-mono` in `frontend/tokens.css`, loaded from `@fontsource-variable` in `frontend/src/main.tsx`.
+
+- Display and page titles: Manrope Variable, 600.
+- Interface and body copy: Inter Variable, 400–600.
+- API names, identifiers, counts, and machine values: Source Code Pro Variable, 400–600, with tabular numerals.
 - Page title: 28–36px / 1.15 depending on available width.
 - Section title: 14–16px / 1.4.
 - Body: 13–14px / 1.6.
@@ -43,19 +45,22 @@ All implementation colors are semantic OKLCH tokens in `frontend/tokens.css`.
 
 - Base spacing unit: 4px.
 - Common control spacing: 8px, 12px, 16px, 24px, 32px.
-- Form controls and primary actions use a 44px target; compact navigation controls remain visually dense while preserving clear focus states.
-- Controls use 6px radius; larger panels use 10px radius.
+- Controls are 36px tall (`--control-height: 2.25rem`); touch-first primary actions target 44px on compact screens.
+- Controls use 8px radius; larger panels use 12px radius.
 - Surfaces are separated primarily by rules and spacing. Nested cards are avoided.
 
 ## Motion
 
 - Motion exists only for feedback, state indication, and spatial continuity.
-- Button press: 120ms transform.
-- Hover and selected-state color changes: 160–180ms.
-- Page content entrance: one 240ms opacity and 4px translation.
+- Route changes are instant: the shell and route skeleton already hold the final layout, so pages do not replay an entrance animation.
+- Button press: 120ms transform (`--duration-press`).
+- Hover and selected-state color changes: 160ms (`--duration-state`).
+- Command palette opens, closes, and moves its highlight at 0ms; it is used in rapid bursts.
+- Chart first paint: 200ms; same-structure data updates: 160ms; theme swaps: 0ms and keep the current zoom.
 - Drawers and dialogs use the component library's focus-safe transitions.
-- `prefers-reduced-motion: reduce` disables nonessential motion.
-- Focus feedback is immediate and never animated.
+- Status dots pulse only while a run is live (`RUNNING`, `SYNC_RUNNING`); settled states stay still.
+- `prefers-reduced-motion: reduce` disables nonessential motion, and charts read the media query directly because canvas is outside the CSS cascade.
+- Focus feedback is immediate and never animated, but it is never removed.
 
 ## Interaction rules
 
@@ -98,7 +103,7 @@ Canonical implementation: `frontend/tokens.css`.
   },
   "dimension": {
     "space-4": { "$type": "dimension", "$value": "16px" },
-    "control-height": { "$type": "dimension", "$value": "44px" },
+    "control-height": { "$type": "dimension", "$value": "36px" },
     "rail-width": { "$type": "dimension", "$value": "220px" }
   }
 }

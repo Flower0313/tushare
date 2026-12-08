@@ -94,7 +94,6 @@ a:hover { color: var(--color-accent-hover); }
 }
 .mobile-menu-trigger { width: var(--control-height); height: var(--control-height); flex: 0 0 auto; }
 .app-content { min-width: 0; padding: var(--space-4); overflow: hidden; }
-.page-enter { animation: content-enter var(--duration-enter) var(--ease-out) both; }
 
 .api-catalog {
   display: grid; width: 100%; max-width: var(--content-max);
@@ -334,16 +333,4 @@ a:hover { color: var(--color-accent-hover); }
 
 @media (min-width: 80rem) {
   .hero-row h2, .history-page h2 { font-size: var(--text-2xl); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    scroll-behavior: auto !important; animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
-  }
-}
-
-@keyframes content-enter {
-  from { opacity: 0; transform: translateY(0.25rem); }
-  to { opacity: 1; transform: translateY(0); }
 }

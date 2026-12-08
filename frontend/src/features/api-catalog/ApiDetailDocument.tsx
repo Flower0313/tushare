@@ -1,5 +1,5 @@
 import { ArrowLeftOutlined, EditOutlined, ExportOutlined, PlayCircleOutlined } from '@ant-design/icons'
-import { Alert, Button } from 'antd'
+import { Alert, Button, Spin } from 'antd'
 import { lazy, Suspense, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MetadataTable } from '../../components/MetadataTable'
@@ -28,7 +28,7 @@ export function ApiDetailDocument({ detail, onMetadataChanged }: { detail: ApiMe
       <a className={activeSection === 'parameters' ? 'is-active' : undefined} href="#parameters">输入参数 <span>{detail.params.length}</span></a>
       <a className={activeSection === 'response-fields' ? 'is-active' : undefined} href="#response-fields">输出字段 <span>{detail.fields.length}</span></a>
       <a className={activeSection === 'advanced-metadata' ? 'is-active' : undefined} href="#advanced-metadata">高级元数据</a>
-      <button type="button" onClick={() => setPreviewOpen(true)}>调试台</button>
+      <button type="button" disabled={detail.status !== 'ACTIVE'} title={detail.status !== 'ACTIVE' ? '接口当前不可运行' : undefined} onClick={() => setPreviewOpen(true)}>调试台</button>
     </nav>
     {detail.status !== 'ACTIVE' && <Alert type="warning" showIcon message="当前接口暂未开放执行" description={`元数据状态为 ${detail.status}，需要完成唯一键或抓取策略审查后才能预览或同步。`} />}
     <Overview detail={detail} />
@@ -36,7 +36,7 @@ export function ApiDetailDocument({ detail, onMetadataChanged }: { detail: ApiMe
     <section className="document-section" id="response-fields"><SectionHeading title="输出字段" description="接口返回并按原始字段名保存的列。" count={detail.fields.length} /><MetadataTable kind="fields" rows={detail.fields} /></section>
     <AdvancedMetadata detail={detail} onManageUniqueKeys={() => setUniqueKeyOpen(true)} />
     <footer className="document-source"><span>元数据来源</span><a href={detail.documentation_url} target="_blank" rel="noreferrer">Tushare 官方文档 <ExportOutlined /></a></footer>
-    {previewOpen && <Suspense fallback={null}><ApiPreviewModal open metadata={detail} onClose={() => setPreviewOpen(false)} onManageUniqueKeys={() => { setPreviewOpen(false); setUniqueKeyOpen(true) }} /></Suspense>}
+    {previewOpen && <Suspense fallback={<div className="api-preview-loading" role="status"><Spin size="small" />正在打开调试台…</div>}><ApiPreviewModal open metadata={detail} onClose={() => setPreviewOpen(false)} onManageUniqueKeys={() => { setPreviewOpen(false); setUniqueKeyOpen(true) }} /></Suspense>}
     <UniqueKeyDrawer detail={detail} open={uniqueKeyOpen} onClose={() => setUniqueKeyOpen(false)} onChanged={onMetadataChanged} />
   </div>
 }

@@ -1,5 +1,5 @@
 import { Form, message } from 'antd'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { readApiData, type DataPage } from '../../api/data'
 import { confirmDelete, previewDelete, replaceRange, type DataFilter, type DeletePreview } from '../../api/lifecycle'
@@ -26,6 +26,10 @@ export function useDataManagement() {
   const [busy, setBusy] = useState(false)
   const [loadingData, setLoadingData] = useState(false)
   const [loadError, setLoadError] = useState(false)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(100)
+  const dataRequest = useRef(0)
+  const apiRequest = useRef(0)
   const [filterForm] = Form.useForm<FilterFormValue>()
   const [operations, setOperations] = useState<DataOperationRecord[]>([])
   const [validations, setValidations] = useState<ValidationRecord[]>([])
@@ -41,14 +45,40 @@ export function useDataManagement() {
     setSearchParams(tab === defaultView ? {} : { tab })
   }
 
+  async function loadData(name: string, nextPage: number, nextSize: number) {
+    const requestId = ++dataRequest.current
+    setLoadingData(true)
+    try {
+      const result = await readApiData(name, nextPage, nextSize)
+      // A slow page for the interface the user just left must not overwrite the new one.
+      if (requestId !== dataRequest.current) return
+      setData(result)
+      setLoadError(false)
+    } catch {
+      if (requestId === dataRequest.current) setLoadError(true)
+    } finally {
+      if (requestId === dataRequest.current) setLoadingData(false)
+    }
+  }
+
+  function changePage(nextPage: number, nextSize: number) {
+    if (!apiName) return
+    setPage(nextPage); setPageSize(nextSize)
+    void loadData(apiName, nextPage, nextSize)
+  }
+
   async function chooseApi(value: string) {
+    const requestId = ++apiRequest.current
+    dataRequest.current += 1
     setApiName(value); setData(undefined); setFilters([]); clearPreview(); setLoadError(false); setLoadingData(true)
+    setPage(1)
     try {
       const detail = await getApiMetadata(value)
+      if (requestId !== apiRequest.current) return
       setMetadata(detail)
-      setData(await readApiData(value))
-    } catch { setLoadError(true) }
-    finally { setLoadingData(false) }
+      await loadData(value, 1, pageSize)
+    } catch { if (requestId === apiRequest.current) setLoadError(true) }
+    finally { if (requestId === apiRequest.current) setLoadingData(false) }
   }
 
   function addFilter(values: FilterFormValue) {
@@ -108,7 +138,7 @@ export function useDataManagement() {
   async function refreshOperations() { setOperations((await listDataOperations()).items) }
   async function refreshValidations() { setValidations((await listValidationResults()).items) }
 
-  return { activeView, changeView, apis, apiName, metadata, data, filters, preview, previewOpen, busy, loadingData, loadError, filterForm, operations, validations, columns, chooseApi, addFilter, removeFilter, runPreview, removeRows, submitReplace, retryOperation, validateCurrentApi, closePreview: () => setPreviewOpen(false) }
+  return { activeView, changeView, apis, apiName, metadata, data, page, pageSize, changePage, filters, preview, previewOpen, busy, loadingData, loadError, filterForm, operations, validations, columns, chooseApi, addFilter, removeFilter, runPreview, removeRows, submitReplace, retryOperation, validateCurrentApi, closePreview: () => setPreviewOpen(false) }
 }
 
 export type DataManagementController = ReturnType<typeof useDataManagement>
