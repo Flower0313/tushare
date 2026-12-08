@@ -6,7 +6,14 @@ import type { ScheduleCenterController } from './useScheduleCenter'
 export function ScheduleEditorDrawer({ center }: { center: ScheduleCenterController }) {
   const jobType = Form.useWatch('job_type', center.form) ?? 'API_SYNC'
   const frequency = Form.useWatch('frequency', center.form)
-  return <Drawer className="schedule-editor-drawer" width="min(45rem, 100vw)" title={center.editing ? '编辑定时任务' : '新建定时任务'} open={center.drawerOpen} onClose={center.closeEditor} extra={<Button type="primary" loading={center.saving} onClick={() => center.form.submit()}>保存任务</Button>}>
+  return <Drawer
+    className="schedule-editor-drawer"
+    width="min(44rem, calc(100vw - 1px))"
+    title={center.editing ? '编辑定时任务' : '新建定时任务'}
+    open={center.drawerOpen}
+    onClose={center.closeEditor}
+    extra={<Button type="primary" loading={center.saving} onClick={() => center.form.submit()}>保存任务</Button>}
+  >
     <Form form={center.form} layout="vertical" onFinish={(values) => void center.save(values)}>
       <div className="schedule-form-grid">
         <Form.Item name="name" label="任务名称" rules={[{ required: true }]}><Input /></Form.Item>

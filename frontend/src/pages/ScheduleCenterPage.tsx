@@ -1,5 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { Button } from 'antd'
+import { useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/ui/PageHeader'
 import { ScheduleEditorDrawer } from '../features/schedules/ScheduleEditorDrawer'
 import { ScheduleRunHistory } from '../features/schedules/ScheduleRunHistory'
@@ -8,6 +10,19 @@ import { useScheduleCenter } from '../features/schedules/useScheduleCenter'
 
 export function ScheduleCenterPage() {
   const center = useScheduleCenter()
+  const [params, setParams] = useSearchParams()
+  const opened = useRef(false)
+
+  // The command palette can deep-link straight into a new task: /tasks?new=1
+  useEffect(() => {
+    if (opened.current || params.get('new') !== '1') return
+    opened.current = true
+    center.openCreate()
+    const next = new URLSearchParams(params)
+    next.delete('new')
+    setParams(next, { replace: true })
+  }, [center, params, setParams])
+
   return <div className="schedule-center page-enter">
     <PageHeader
       title="任务中心"

@@ -22,9 +22,13 @@ remediation and deployment hardening).
 - Backend unit/API suite: `361 passed, 24 skipped, 3 deselected` (real upstream excluded;
   PostgreSQL integration tests are skipped in this run and executed separately below).
 - Frontend component tests: `37 passed` across 13 files.
-- Browser E2E: `30 passed, 7 skipped`. Every test mocks HTTP via `page.route`; the 7 skipped
+- Browser E2E: `42 passed, 7 skipped`. Every test mocks HTTP via `page.route`; the 7 skipped
   cases require a live backend with seeded `stock_basic` / `index_basic` metadata and only run
-  with `E2E_LIVE_BACKEND=1`.
+  with `E2E_LIVE_BACKEND=1`. The extra 12 over the previous 30 are the visual/system layer:
+  `ui-visual-regression.spec.ts` (11 — light/dark desktop screenshots of every page, command
+  palette, schedule drawer without clipping, breadcrumb, single `<main>`, KPI strip, 401 state,
+  390px mobile) and `a11y-contrast-audit.spec.ts` (1 — walks every text node on every page in
+  both themes and fails below 4.5:1).
   The suite must be green on repeated runs, not just once: layout assertions poll instead of
   sampling once (the Vite dev server compiles modules on first request, and `boundingBox()`
   returns fractional CSS px under Windows DPI scaling), and request-count assertions compare

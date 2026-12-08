@@ -1,10 +1,11 @@
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { useState } from 'react'
-import { Alert, Button, Empty, Form, Input, Select, Space, Table } from 'antd'
+import { Alert, Button, Form, Input, Select, Space, Table } from 'antd'
 import type { DataFilter } from '../../api/lifecycle'
 import { formatDateTime, formatNumber } from '../../utils/formatters'
 import type { DataManagementController } from './useDataManagement'
 import { DangerActionDialog } from '../../components/ui/DangerActionDialog'
+import { EmptyState } from '../../components/ui/EmptyState'
 
 const operators = [['eq', '='], ['gt', '>'], ['gte', '≥'], ['lt', '<'], ['lte', '≤'], ['in', '包含任一']].map(([value, label]) => ({ value, label }))
 
@@ -16,15 +17,15 @@ export function ApiDataSelector({ model }: { model: DataManagementController }) 
 }
 
 export function DataBrowser({ model }: { model: DataManagementController }) {
-  if (!model.apiName) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="请先选择一个接口，查看已同步数据并构建安全筛选条件。" />
+  if (!model.apiName) return <EmptyState framed title="请先选择一个接口" description="选择接口后即可查看已同步数据并构建安全筛选条件。" />
   if (model.loadError) return <Alert type="info" showIcon message="暂无可查询数据" description="目标表可能尚未创建，或数据服务暂时不可用。完成一次同步后再试。" />
   if (!model.data) return null
-  return <Table rowKey={(_, index) => String(index)} loading={model.loadingData} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="当前条件下暂无数据" /> }} columns={model.columns} dataSource={model.data.items} scroll={{ x: 'max-content' }} pagination={false} />
+  return <Table rowKey={(_, index) => String(index)} loading={model.loadingData} locale={{ emptyText: <EmptyState title="当前条件下暂无数据" description="放宽筛选条件，或更换日期范围后重试。" /> }} columns={model.columns} dataSource={model.data.items} scroll={{ x: 'max-content' }} pagination={false} />
 }
 
 export function LifecyclePanel({ model }: { model: DataManagementController }) {
   const [replaceOpen, setReplaceOpen] = useState(false)
-  if (!model.apiName) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="请先选择一个接口，查看已同步数据并构建安全筛选条件。" />
+  if (!model.apiName) return <EmptyState framed title="请先选择一个接口" description="选择接口后即可构建筛选条件、预览删除影响并执行范围重刷。" />
   if (!model.metadata) return model.loadError ? <Alert type="info" showIcon message="暂无可查询数据" /> : null
   return <>
     <Form form={model.filterForm} layout="inline" onFinish={model.addFilter} className="filter-builder" initialValues={{ operator: 'eq' }}>

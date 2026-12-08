@@ -1,4 +1,4 @@
-import { Alert, Button, Descriptions, Input, Segmented, Tag, message } from 'antd'
+import { Alert, Button, Descriptions, Input, Segmented, message } from 'antd'
 import { useEffect, useState } from 'react'
 import {
   getTushareTokenStatus,
@@ -9,6 +9,8 @@ import {
 import type { ThemeMode } from '../components/theme/themeContext'
 import { useTheme } from '../components/theme/useTheme'
 import { PageHeader } from '../components/ui/PageHeader'
+import { StatePanel } from '../components/ui/StatePanel'
+import { isUnauthorized } from '../api/client'
 
 const sourceLabels: Record<TushareTokenStatus['source'], string> = {
   RUNTIME_OVERRIDE: '设置页配置',
@@ -23,21 +25,25 @@ export function SettingsPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [restoring, setRestoring] = useState(false)
+  const [loadError, setLoadError] = useState<Error | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
+    setLoadError(null)
+    setLoading(true)
     getTushareTokenStatus(controller.signal)
       .then((status) => {
         setTokenStatus(status)
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) message.error((error as Error).message)
+        if (!controller.signal.aborted) setLoadError(error as Error)
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [])
+  }, [reloadKey])
 
   const saveToken = async () => {
     const normalized = token.trim()
@@ -73,8 +79,18 @@ export function SettingsPage() {
   }
 
   return (
-    <main className="page page-enter">
+    <div className="page page-enter settings-page">
       <PageHeader title="设置" description="界面偏好、运行环境和安全配置。" />
+
+      {loadError && <StatePanel
+        tone={isUnauthorized(loadError) ? 'auth' : 'error'}
+        title={isUnauthorized(loadError) ? '需要操作员认证' : '无法读取令牌状态'}
+        description={isUnauthorized(loadError)
+          ? '当前浏览器没有有效的访问凭据，请通过带 Basic 认证的入口访问控制台后重试。'
+          : '服务端暂未返回 Tushare 令牌配置，下面的表单仍可用，但状态可能不是最新的。'}
+        detail={loadError.message}
+        onRetry={() => setReloadKey((value) => value + 1)}
+      />}
 
       <section className="settings-section">
         <h2>界面主题</h2>
@@ -96,9 +112,9 @@ export function SettingsPage() {
             <h2>Tushare 访问令牌</h2>
             <p>用于预览、手动同步、Worker 和定时任务访问 Tushare。</p>
           </div>
-          <Tag color={tokenStatus?.configured ? 'green' : 'default'}>
+          <span className={tokenStatus?.configured ? 'tag-pill tag-pill--success' : 'tag-pill'}>
             {loading ? '读取中' : sourceLabels[tokenStatus?.source ?? 'NONE']}
-          </Tag>
+          </span>
         </div>
         <Alert
           type="info"
@@ -158,6 +174,6 @@ export function SettingsPage() {
           },
         ]}
       />
-    </main>
+    </div>
   )
 }

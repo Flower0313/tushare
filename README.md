@@ -135,6 +135,19 @@ SQL 数据集只允许单条只读 SELECT / WITH 查询，可使用 JOIN、子�
 
 前端使用 React、TypeScript、Vite 和 Ant Design。路由页面及大型调试弹窗按需加载；共享 Design Token、StatusBadge、PageHeader、EmptyState 与错误/告警 Presenter 保证全站一致性。主题支持 Light、Dark 与跟随系统，偏好保存在浏览器本地并在 React 挂载前生效，避免刷新闪烁。
 
+样式分四层按 import 顺序叠加，越靠后越权威，不要回改旧层去做局部修补：
+
+| 层 | 文件 | 职责 |
+| --- | --- | --- |
+| 1 | `frontend/tokens.css` | 表面层级（画布 / 卡片 / 浮层）、hairline 边框、阴影、动效、控件尺寸 |
+| 2 | `src/styles/index.css` | 壳层与基础排版 |
+| 3 | `src/styles/developer-platform.css` | 页面模块（目录、数据管理、看板等） |
+| 4 | `src/styles/visual-system.css` | 权威覆盖层：组件质感、语义徽章、命令面板、响应式与空/错状态 |
+
+新增页面样式写进第 4 层或页面模块，不要内联硬编码颜色；颜色一律取 `tokens.css` 的 CSS 变量（`--text-muted`、`--success`、`--color-*-soft` 等），否则明暗主题会失衡。`Ctrl+K / ⌘K` 是全局命令面板，页面内的局部搜索不要再抢占该组合键。
+
+验收方式：`npm --prefix frontend run test:e2e` 中的 `ui-visual-regression.spec.ts`（1440×900 明暗双主题、390×844 移动端、命令面板、任务抽屉、面包屑、`<main>` 唯一性）与 `a11y-contrast-audit.spec.ts`（逐页扫描正文对比度，低于 4.5:1 即失败）。截图落在 `frontend/test-results/visual/`，该目录已被 git 忽略。
+
 FastAPI OpenAPI 是 API Contract 的唯一来源。修改响应 Schema 或枚举后重新生成 TypeScript 契约：
 
 ```powershell
@@ -192,7 +205,7 @@ make verify                # Linux/macOS
 pwsh -NoProfile -File .\scripts\verify.ps1   # Windows 无 make 时
 ```
 
-当前基线：后端 `347 passed`（另有 PostgreSQL 集成与 `real_upstream` 默认跳过），前端组件 `37 passed`，浏览器 E2E `30 passed / 7 skipped`。最简证据保留在 [Baseline](docs/baseline.md)。
+当前基线：后端 `361 passed`（另有 PostgreSQL 集成与 `real_upstream` 默认跳过），前端组件 `37 passed`，浏览器 E2E `42 passed / 7 skipped`。最简证据保留在 [Baseline](docs/baseline.md)。
 
 Pytest marker 分为 `unit`、`integration`、`e2e` 与 `real_upstream`。普通测试默认排除真实上游：
 

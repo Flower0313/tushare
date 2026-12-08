@@ -106,7 +106,7 @@ export function useExecutionHistory() {
     finally { setControlling(false) }
   }
 
-  return { query, setQuery, data, loading, error, apis, apisLoading, detail, setDetail, detailLoading, rerunning, controlling, openDetail, rerun, handleStale, cancel, retryChunks }
+  return { query, setQuery, data, loading, error, reload: () => void load(), apis, apisLoading, detail, setDetail, detailLoading, rerunning, controlling, openDetail, rerun, handleStale, cancel, retryChunks }
 }
 
 export type ExecutionHistoryController = ReturnType<typeof useExecutionHistory>

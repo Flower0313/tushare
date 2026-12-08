@@ -224,7 +224,8 @@ export function ChartWorkbenchPage({ embedded = false, dashboardIdOverride, char
 
   if (loading) return <div className={embedded ? 'analytics-chart-embedded-loading' : 'route-loading'}><Spin />正在打开图表设置…</div>
   const mockChart = { id: chartId ?? 0, title, chart_type: chartType, metric: metrics[0]?.field ?? null, dimension: dimensions[0] ?? null, config } as Chart
-  return <main className={`analytics-studio analytics-chart-studio${embedded ? ' analytics-chart-studio--embedded' : ''}`} aria-label={embedded ? '图表设置面板' : '图表设计工作台'}>
+  const Shell = embedded ? 'section' : 'main'
+  return <Shell className={`analytics-studio analytics-chart-studio${embedded ? ' analytics-chart-studio--embedded' : ''}`} aria-label={embedded ? '图表设置面板' : '图表设计工作台'}>
     <header className="analytics-studio__bar">{!embedded && <Button icon={<ArrowLeftOutlined />} type="text" onClick={leaveWorkbench}>返回看板</Button>}<div className="analytics-studio__identity"><strong>{title || '新建图表'}</strong><span>{dirty ? '未保存' : '已保存'}</span></div><div className="analytics-studio__actions"><Button loading={previewing} onClick={() => void refresh()}>刷新预览</Button><Button onClick={leaveWorkbench}>取消</Button><Button type="primary" loading={saving} onClick={() => void save()}>保存图表</Button></div></header>
     <div className={`analytics-studio__layout ${leftOpen ? '' : 'source-collapsed'} ${rightOpen ? '' : 'properties-collapsed'}`}>
       <aside className="analytics-studio__source"><div className="analytics-studio__pane-head"><strong>数据字段</strong><Button size="small" type="text" onClick={() => setLeftOpen(false)}>收起</Button></div><Input.Search aria-label="搜索数据字段" placeholder="搜索字段" value={fieldSearch} onChange={(event) => setFieldSearch(event.target.value)} /><h4>维度</h4>{dimensionFields.filter(matchesSearch).map((field) => <div className="analytics-chart-studio__field" key={field.source_name}><span>{field.display_name}</span><code>{field.source_name}</code></div>)}<h4>度量</h4>{numberFields.filter(matchesSearch).map((field) => <div className="analytics-chart-studio__field" key={field.source_name}><span>{field.display_name}</span><code>{field.source_name}</code></div>)}</aside>
@@ -247,5 +248,5 @@ export function ChartWorkbenchPage({ embedded = false, dashboardIdOverride, char
       </aside>
     </div>
     {!rightOpen && <Button className="analytics-studio__restore-right" onClick={() => setRightOpen(true)}>显示图表设置</Button>}
-  </main>
+  </Shell>
 }

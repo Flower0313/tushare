@@ -198,7 +198,7 @@ export function DatasetWorkbenchPage() {
   return <main className="analytics-studio" aria-label="数据集工作台">
     <header className="analytics-studio__bar">
       <Button icon={<ArrowLeftOutlined />} type="text" onClick={goBack}>返回数据看板</Button>
-      <div className="analytics-studio__identity"><strong>{name || (id ? '编辑数据集' : '新建数据集')}</strong><Tag color={sourceType === 'SQL' ? 'blue' : 'green'}>{sourceType === 'SQL' ? 'SQL 数据集' : '表数据集'}</Tag><span>{dirty ? '未保存' : '已保存'}</span></div>
+      <div className="analytics-studio__identity"><strong>{name || (id ? '编辑数据集' : '新建数据集')}</strong><span className={sourceType === 'SQL' ? 'tag-pill tag-pill--info' : 'tag-pill tag-pill--success'}>{sourceType === 'SQL' ? 'SQL 数据集' : '表数据集'}</span><span>{dirty ? '未保存' : '已保存'}</span></div>
       <div className="analytics-studio__actions">
         {sourceType === 'SQL' && <><Button loading={checking} onClick={() => void checkSql(false)}>校验 SQL</Button><Button disabled={!inspect?.formatted_sql} onClick={() => { if (inspect?.formatted_sql) { setSqlText(inspect.formatted_sql); setDirty(true) } }}>格式化</Button><Button loading={checking} onClick={() => void checkSql(true)}>运行预览</Button></>}
         <Button type="primary" loading={saving} onClick={() => void save()}>保存数据集</Button>

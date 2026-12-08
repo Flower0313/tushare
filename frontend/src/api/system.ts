@@ -8,8 +8,8 @@ export interface TradeCalendarStatus {
   status: 'HEALTHY' | 'WARNING' | 'CRITICAL'
 }
 
-export function getTradeCalendarStatus() {
-  return getJson<TradeCalendarStatus>('/system/trade-calendar/status')
+export function getTradeCalendarStatus(signal?: AbortSignal) {
+  return getJson<TradeCalendarStatus>('/system/trade-calendar/status', signal)
 }
 
 export interface UpstreamHealth {
@@ -32,6 +32,6 @@ export interface SystemHealth {
   tushare: UpstreamHealth
 }
 
-export function getSystemHealth() {
-  return getJson<SystemHealth>('/system/health')
+export function getSystemHealth(signal?: AbortSignal) {
+  return getJson<SystemHealth>('/system/health', signal)
 }

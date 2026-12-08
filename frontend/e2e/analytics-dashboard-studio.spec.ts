@@ -41,7 +41,8 @@ test('看板在独立工作台拖动图表并保存宽高', async ({ page }) => 
   await page.reload()
   await expect(page.locator('.analytics-chart-frame')).toHaveCSS('height', '410px')
   await frame.locator('.analytics-chart__header h3').click()
-  const editor = page.getByRole('main', { name: '图表设置面板' })
+  // The embedded editor is a labelled <section> (a page may only have one <main>).
+  const editor = page.getByRole('region', { name: '图表设置面板' })
   await expect(editor).toBeVisible()
   expect((await editor.boundingBox())!.x).toBeGreaterThan(800)
   await page.screenshot({ path: 'test-results/analytics-dashboard-chart-editor-1440.png', fullPage: true })

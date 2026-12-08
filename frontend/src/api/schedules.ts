@@ -12,8 +12,8 @@ export function listSchedules(page = 1, pageSize = 20): Promise<ScheduleListResp
   return getJson(`/schedules?page=${page}&page_size=${pageSize}`)
 }
 
-export function getScheduleDashboard(): Promise<ScheduleDashboard> {
-  return getJson('/schedules/dashboard')
+export function getScheduleDashboard(signal?: AbortSignal): Promise<ScheduleDashboard> {
+  return getJson('/schedules/dashboard', signal)
 }
 
 export function createSchedule(payload: SchedulePayload): Promise<ScheduleRecord> {

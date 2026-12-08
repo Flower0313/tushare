@@ -1,7 +1,10 @@
-import { Alert, Button, Drawer, Select, Space, Table } from 'antd'
+import { Button, Drawer, Select, Space, Table } from 'antd'
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table'
 import { useMemo } from 'react'
+import { isUnauthorized } from '../../api/client'
 import { ExecutionDetail } from '../../components/ExecutionDetail'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { StatePanel } from '../../components/ui/StatePanel'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { progressLabel } from '../../locales/zh-CN'
 import type { ExecutionRecord } from '../../types/metadata'
@@ -48,10 +51,20 @@ export function ExecutionTable({ model }: { model: ExecutionHistoryController })
   function changePage(pagination: TablePaginationConfig) {
     model.setQuery((current) => ({ ...current, page: pagination.current ?? 1, pageSize: pagination.pageSize ?? 20 }))
   }
-  return <>
-    {model.error && <Alert type="error" showIcon message="加载执行历史失败" description="暂时无法获取执行记录，请稍后重试。" />}
-    <section className="table-panel"><Table<ExecutionRecord> rowKey="execution_id" loading={model.loading} columns={columns} dataSource={model.data?.items ?? []} pagination={{ current: model.data?.page ?? model.query.page, pageSize: model.data?.page_size ?? model.query.pageSize, total: model.data?.total ?? 0, showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100], showTotal: (total) => `共 ${total} 条` }} onChange={changePage} scroll={{ x: 1220 }} /></section>
-  </>
+  if (model.error) {
+    return <StatePanel
+      tone={isUnauthorized(model.error) ? 'auth' : 'error'}
+      title={isUnauthorized(model.error) ? '需要操作员认证' : '加载执行历史失败'}
+      description={isUnauthorized(model.error)
+        ? '当前浏览器没有有效的访问凭据，请通过带 Basic 认证的入口访问控制台后重试。'
+        : '暂时无法获取执行记录，已提交的任务不受影响。'}
+      detail={isUnauthorized(model.error) ? null : '请稍后重试，或在系统状态页确认后端服务是否在线。'}
+      onRetry={() => void model.reload()}
+    />
+  }
+  return <section className="table-panel"><Table<ExecutionRecord> rowKey="execution_id" loading={model.loading} columns={columns} dataSource={model.data?.items ?? []} locale={{
+    emptyText: <EmptyState title="没有匹配的执行记录" description="换一个接口或状态筛选条件，或先去任务中心提交一次同步。" />,
+  }} pagination={{ current: model.data?.page ?? model.query.page, pageSize: model.data?.page_size ?? model.query.pageSize, total: model.data?.total ?? 0, showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100], showTotal: (total) => `共 ${total} 条` }} onChange={changePage} scroll={{ x: 1220 }} /></section>
 }
 
 export function ExecutionDetailDrawer({ model }: { model: ExecutionHistoryController }) {

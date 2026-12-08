@@ -1,10 +1,12 @@
 import { ArrowRightOutlined, DownOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons'
-import { Alert, Empty, Input, Skeleton, Switch } from 'antd'
-import type { InputRef } from 'antd'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Input, Skeleton, Switch } from 'antd'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { isUnauthorized } from '../api/client'
 import type { ApiMetadataSummary } from '../types/metadata'
 import { buildCatalogTree } from '../features/api-catalog/catalogTree'
+import { EmptyState } from './ui/EmptyState'
+import { StatePanel } from './ui/StatePanel'
 import { StatusBadge } from './ui/StatusBadge'
 
 interface ApiNavigationProps {
@@ -18,22 +20,10 @@ const SECTION_STORAGE_KEY = 'tushare.catalog.expanded-sections'
 
 export function ApiNavigation({ apis, loading, error }: ApiNavigationProps) {
   const navigate = useNavigate()
-  const searchRef = useRef<InputRef>(null)
   const [keyword, setKeyword] = useState('')
   const [showDeprecated, setShowDeprecated] = useState(false)
   const [expandedTopics, setExpandedTopics] = useStoredSet(TOPIC_STORAGE_KEY)
   const [expandedSections, setExpandedSections] = useStoredSet(SECTION_STORAGE_KEY)
-
-  useEffect(() => {
-    function handleShortcut(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        searchRef.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', handleShortcut)
-    return () => window.removeEventListener('keydown', handleShortcut)
-  }, [])
 
   const normalizedKeyword = keyword.trim().toLowerCase()
   const topics = useMemo(() => {
@@ -56,12 +46,10 @@ export function ApiNavigation({ apis, loading, error }: ApiNavigationProps) {
     <section className="catalog-browser" aria-label="接口目录">
       <div className="catalog-toolbar">
         <Input
-          ref={searchRef}
           allowClear
           size="large"
           value={keyword}
           prefix={<SearchOutlined />}
-          suffix={<kbd>Ctrl K</kbd>}
           placeholder="按接口名称、中文标题或描述搜索…"
           onChange={(event) => setKeyword(event.target.value)}
         />
@@ -77,8 +65,16 @@ export function ApiNavigation({ apis, loading, error }: ApiNavigationProps) {
       </div>
 
       {loading && <Skeleton active paragraph={{ rows: 8 }} />}
-      {error && <Alert type="error" showIcon message="目录加载失败" description="暂时无法获取接口目录，请稍后重试。" />}
-      {!loading && !error && resultCount === 0 && <Empty description="没有匹配的接口" />}
+      {error && <StatePanel
+        tone={isUnauthorized(error) ? 'auth' : 'error'}
+        title={isUnauthorized(error) ? '需要操作员认证' : '目录加载失败'}
+        description={isUnauthorized(error)
+          ? '当前浏览器没有有效的访问凭据，请通过带 Basic 认证的入口访问控制台。'
+          : '暂时无法获取接口目录，重试即可。'}
+        detail={isUnauthorized(error) ? null : error.message}
+        onRetry={() => window.location.reload()}
+      />}
+      {!loading && !error && resultCount === 0 && <EmptyState title="没有匹配的接口" description="换一个关键词，或打开上方“显示已废弃接口”。" />}
       {!loading && !error && (
         <div className="catalog-topics">
           {topics.map((topic) => {

@@ -1,47 +1,67 @@
 :root {
   color-scheme: light;
-  --color-paper: oklch(0.995 0 0);
-  --color-paper-raised: oklch(1 0 0);
-  --color-paper-subtle: oklch(0.975 0.002 150);
-  --color-paper-muted: oklch(0.95 0.003 150);
+
+  /* Surface ramp — canvas sits below cards, cards sit below overlays.
+     Light mode separates by tint, dark mode separates by lightness. */
+  --color-paper: #f6f8f7;
+  --color-paper-raised: #ffffff;
+  --color-paper-subtle: #f2f5f3;
+  --color-paper-muted: #e9eee9;
+  --color-paper-overlay: #ffffff;
+
   --color-bg-primary: var(--color-paper);
   --color-bg-secondary: var(--color-paper-subtle);
   --color-bg-muted: var(--color-paper-muted);
-  --color-bg-hover: oklch(0.965 0.004 150);
+  --color-bg-hover: #eef2ef;
   --color-surface-primary: var(--color-paper-raised);
   --color-surface-secondary: var(--color-paper-subtle);
-  --color-ink: oklch(0.205 0.008 150);
-  --color-ink-soft: oklch(0.335 0.008 150);
-  --color-ink-muted: oklch(0.52 0.006 150);
-  --color-rule: oklch(0.9 0.004 150);
-  --color-rule-strong: oklch(0.82 0.006 150);
-  --color-accent: oklch(0.49 0.12 151);
-  --color-accent-hover: oklch(0.43 0.115 151);
-  --color-accent-soft: oklch(0.955 0.026 151);
-  --color-accent-ink: oklch(0.995 0 0);
-  --color-focus: oklch(0.52 0.13 151);
-  --color-graphite: oklch(0.18 0.008 150);
-  --color-graphite-raised: oklch(0.23 0.008 150);
-  --color-graphite-ink: oklch(0.96 0.003 150);
-  --color-success: oklch(0.49 0.12 151);
-  --color-success-soft: oklch(0.955 0.026 151);
-  --color-warning: oklch(0.54 0.14 74);
-  --color-warning-soft: oklch(0.96 0.04 74);
-  --color-error: oklch(0.5 0.18 28);
-  --color-error-soft: oklch(0.95 0.035 28);
-  --color-info: oklch(0.5 0.065 250);
-  --color-info-soft: oklch(0.955 0.018 250);
-  --color-overlay: oklch(0.18 0.008 150 / 0.48);
+
+  --color-ink: #101512;
+  --color-ink-soft: #39413b;
+  /* Muted text must clear 4.5:1 on the subtlest surface (--color-paper-subtle). */
+  --color-ink-muted: #626d63;
+
+  /* Hairlines instead of solid rules: they read as edges, not fences. */
+  --color-rule: rgba(15, 23, 20, 0.08);
+  --color-rule-strong: rgba(15, 23, 20, 0.14);
+  --color-rule-subtle: rgba(15, 23, 20, 0.05);
+
+  /* Emerald accent: one interactive hue, two intensities.
+     `accent` is for text/icons/focus, `accent-solid` is only for filled controls. */
+  --color-accent: #157a4a;
+  --color-accent-hover: #0f6440;
+  --color-accent-solid: #157a4a;
+  --color-accent-solid-hover: #0f6440;
+  --color-accent-soft: #e7f4ec;
+  --color-accent-ink: #ffffff;
+  --color-focus: rgba(74, 152, 97, 0.55);
+
+  --color-graphite: #101512;
+  --color-graphite-raised: #1b221d;
+  --color-graphite-ink: #eef1ef;
+
+  --color-success: #157a4a;
+  --color-success-soft: #e7f4ec;
+  --color-warning: #8a5a12;
+  --color-warning-soft: #fbf1dd;
+  --color-error: #b02a24;
+  --color-error-soft: #fbeceb;
+  --color-info: #3d617f;
+  --color-info-soft: #eaf1f7;
+  --color-overlay: rgba(12, 16, 13, 0.42);
+
   --font-display: "Manrope Variable", "Manrope", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   --font-body: "Inter Variable", "Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "Source Code Pro Variable", "Source Code Pro", "SFMono-Regular", Consolas, "PingFang SC", "Microsoft YaHei UI", monospace;
+
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
   --text-base: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.125rem;
-  --text-xl: 1.5rem;
+  --text-xl: 1.375rem;
   --text-2xl: 1.75rem;
+
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -51,18 +71,28 @@
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
+
   --radius-sm: 0.25rem;
-  --radius-control: 0.375rem;
-  --radius-panel: 0.5rem;
-  --control-height: 2.75rem;
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+  --radius-pill: 999px;
+
+  --control-height: 2.25rem;
+  --control-height-sm: 1.875rem;
   --rail-width: 13.75rem;
   --header-height: 3.25rem;
-  --content-max: 82rem;
-  --shadow-float: 0 16px 48px oklch(0.18 0.008 150 / 0.14);
-  --shadow-focus: 0 0 0 2px var(--color-paper-raised), 0 0 0 4px var(--color-focus);
+  --content-max: 84rem;
+
+  /* Depth: an offset + soft blur in light, a top highlight in dark. */
+  --shadow-card: 0 1px 2px rgba(15, 23, 20, 0.04), 0 1px 1px rgba(15, 23, 20, 0.02);
+  --shadow-card-hover: 0 2px 6px rgba(15, 23, 20, 0.07), 0 1px 2px rgba(15, 23, 20, 0.04);
+  --shadow-float: 0 18px 48px rgba(15, 23, 20, 0.16), 0 2px 8px rgba(15, 23, 20, 0.06);
+  --shadow-hairline-top: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --shadow-focus: 0 0 0 2px rgba(74, 152, 97, 0.25);
+
   --duration-press: 120ms;
-  --duration-state: 180ms;
-  --duration-enter: 240ms;
+  --duration-state: 160ms;
+  --duration-enter: 200ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
@@ -73,7 +103,9 @@
   --bg-hover: var(--color-bg-hover);
   --surface-primary: var(--color-surface-primary);
   --surface-secondary: var(--color-surface-secondary);
+  --surface-overlay: var(--color-paper-overlay);
   --border-default: var(--color-rule);
+  --border-subtle: var(--color-rule-subtle);
   --border-hover: var(--color-rule-strong);
   --border-strong: var(--color-rule-strong);
   --text-primary: var(--color-ink);
@@ -91,30 +123,49 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --color-paper: oklch(0.18 0.008 150);
-  --color-paper-raised: oklch(0.215 0.008 150);
-  --color-paper-subtle: oklch(0.195 0.008 150);
-  --color-paper-muted: oklch(0.25 0.009 150);
-  --color-bg-hover: oklch(0.27 0.012 150);
-  --color-ink: oklch(0.96 0.003 150);
-  --color-ink-soft: oklch(0.82 0.005 150);
-  --color-ink-muted: oklch(0.66 0.006 150);
-  --color-rule: oklch(0.31 0.008 150);
-  --color-rule-strong: oklch(0.4 0.01 150);
-  --color-accent: oklch(0.68 0.13 151);
-  --color-accent-hover: oklch(0.74 0.12 151);
-  --color-accent-soft: oklch(0.28 0.04 151);
-  --color-accent-ink: oklch(0.16 0.008 150);
-  --color-focus: oklch(0.78 0.12 151);
-  --color-success: oklch(0.68 0.13 151);
-  --color-success-soft: oklch(0.28 0.04 151);
-  --color-warning: oklch(0.76 0.13 74);
-  --color-warning-soft: oklch(0.3 0.04 74);
-  --color-error: oklch(0.7 0.15 28);
-  --color-error-soft: oklch(0.3 0.05 28);
-  --color-info: oklch(0.72 0.07 250);
-  --color-info-soft: oklch(0.29 0.025 250);
-  --color-overlay: oklch(0.08 0.006 150 / 0.68);
-  --shadow-float: 0 16px 48px oklch(0.08 0.006 150 / 0.42);
-  --shadow-focus: 0 0 0 2px var(--color-paper-raised), 0 0 0 4px var(--color-focus);
+
+  --color-paper: #0c100d;
+  --color-paper-raised: #151a16;
+  --color-paper-subtle: #111511;
+  --color-paper-muted: #1f2620;
+  --color-paper-overlay: #1c221d;
+
+  --color-bg-hover: #1b211c;
+
+  --color-ink: #ecf0ed;
+  --color-ink-soft: #b7c0ba;
+  --color-ink-muted: #8a938c;
+
+  --color-rule: rgba(255, 255, 255, 0.08);
+  --color-rule-strong: rgba(255, 255, 255, 0.14);
+  --color-rule-subtle: rgba(255, 255, 255, 0.05);
+
+  /* Text/state green stays legible; the filled button drops to a calmer emerald. */
+  --color-accent: #5cc088;
+  --color-accent-hover: #74d29c;
+  --color-accent-solid: #2f855a;
+  --color-accent-solid-hover: #36946a;
+  --color-accent-soft: #172a1f;
+  --color-accent-ink: #ffffff;
+  --color-focus: rgba(92, 192, 136, 0.55);
+
+  --color-graphite: #0a0d0b;
+  --color-graphite-raised: #161b17;
+  --color-graphite-ink: #e6eae7;
+
+  --color-success: #5cc088;
+  --color-success-soft: #16281d;
+  --color-warning: #e0a44c;
+  --color-warning-soft: #2a2114;
+  --color-error: #f0837a;
+  --color-error-soft: #2d1a19;
+  --color-info: #8bb2d4;
+  --color-info-soft: #16222c;
+  --color-overlay: rgba(4, 6, 5, 0.66);
+
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-card-hover: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-float: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-hairline-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-focus: 0 0 0 2px rgba(92, 192, 136, 0.28);
 }

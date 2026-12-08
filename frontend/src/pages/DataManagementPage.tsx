@@ -11,12 +11,21 @@ const tabs = [
   { key: 'validation', label: '接口验收状态' },
 ]
 
+// The masthead follows the active tab so the title always matches the breadcrumb.
+const headings: Record<string, { title: string; description: string }> = {
+  browse: { title: '数据浏览与维护', description: '按接口与时间范围安全查询已落库的数据。' },
+  lifecycle: { title: '删除与范围重刷', description: '先预览影响范围，再按接口与区间重刷数据。' },
+  operations: { title: '数据操作历史', description: '全部删除与范围重刷操作的审计记录。' },
+  validation: { title: '接口验收状态', description: '按接口查看最近一次验收结果与覆盖情况。' },
+}
+
 export function DataManagementPage() {
   const model = useDataManagement()
   const usesApiData = model.activeView === 'browse' || model.activeView === 'lifecycle'
+  const heading = headings[model.activeView] ?? headings.browse
 
-  return <main className="page data-management-page">
-    <PageHeader title="数据管理" description="通过元数据安全查询数据、预览删除影响并执行范围重刷。" />
+  return <div className="page data-management-page">
+    <PageHeader title={heading.title} description={heading.description} />
     <Tabs className="workspace-tabs" activeKey={model.activeView} onChange={model.changeView} items={tabs} />
     {usesApiData && <ApiDataSelector model={model} />}
     {model.activeView === 'browse' && <DataBrowser model={model} />}
@@ -24,5 +33,5 @@ export function DataManagementPage() {
     {model.activeView === 'operations' && <DataOperationsPanel model={model} />}
     {model.activeView === 'validation' && <ValidationPanel model={model} />}
     <DeletePreviewDialog model={model} />
-  </main>
+  </div>
 }

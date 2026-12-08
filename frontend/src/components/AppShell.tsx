@@ -12,6 +12,7 @@ import {
   PlayCircleOutlined,
   MenuOutlined,
   MoonOutlined,
+  ReloadOutlined,
   SearchOutlined,
   SettingOutlined,
   SunOutlined,
@@ -20,9 +21,12 @@ import {
 } from '@ant-design/icons'
 import { Button, Drawer, Dropdown, Layout, Menu, Typography } from 'antd'
 import type { MenuProps } from 'antd'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { zhCN } from '../locales/zh-CN'
+import { CommandPalette } from './ui/CommandPalette'
+import { RouteSkeleton } from './ui/RouteSkeleton'
+import { useAuthRequired } from '../hooks/useAuthRequired'
 import type { ThemeMode } from './theme/themeContext'
 import { useTheme } from './theme/useTheme'
 
@@ -73,8 +77,10 @@ export function AppShell() {
   const { mode, setMode } = useTheme()
   const navigate = useNavigate()
   const location = useLocation()
+  const authRequired = useAuthRequired()
   const [navigationOpen, setNavigationOpen] = useState(false)
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const selected = location.pathname.startsWith('/apis/') ? '/apis' : location.pathname
   const apiName = location.pathname.startsWith('/apis/')
     ? decodeURIComponent(location.pathname.slice('/apis/'.length))
@@ -86,26 +92,16 @@ export function AppShell() {
     setNavigationOpen(false)
   }
 
-  function openCatalogSearch() {
-    navigate('/apis')
-    window.setTimeout(() => {
-      document.querySelector<HTMLInputElement>('.catalog-toolbar input')?.focus()
-    }, 0)
-  }
-
   useEffect(() => {
-    function handleCatalogShortcut(event: KeyboardEvent) {
+    function handleShortcut(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        navigate('/apis')
-        window.setTimeout(() => {
-          document.querySelector<HTMLInputElement>('.catalog-toolbar input')?.focus()
-        }, 0)
+        setPaletteOpen((open) => !open)
       }
     }
-    window.addEventListener('keydown', handleCatalogShortcut)
-    return () => window.removeEventListener('keydown', handleCatalogShortcut)
-  }, [navigate])
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [])
 
   const navigation = (
     <>
@@ -124,7 +120,7 @@ export function AppShell() {
       />
       <div className="rail-footnote">
         <span className="rail-footnote-mark" aria-hidden="true" />
-          <span><strong>本地环境</strong><small>元数据引擎已就绪</small></span>
+        <span><strong>本地环境</strong><small>元数据引擎已就绪</small></span>
       </div>
     </>
   )
@@ -158,9 +154,11 @@ export function AppShell() {
             <Button
               className="command-trigger"
               icon={<SearchOutlined />}
-              onClick={openCatalogSearch}
+              aria-label={zhCN.common.searchApis}
+              onClick={() => setPaletteOpen(true)}
             >
-              {zhCN.common.searchApis} <kbd>Ctrl K</kbd>
+              <span className="command-trigger__label">{zhCN.common.searchApis}</span>
+              <kbd>Ctrl K</kbd>
             </Button>
             <Dropdown
               trigger={['click']}
@@ -181,8 +179,18 @@ export function AppShell() {
             </Dropdown>
           </div>
         </Header>
+        {authRequired && <div className="auth-banner" role="alert">
+          <WarningOutlined aria-hidden="true" />
+          <span>需要操作员认证：当前浏览器没有有效的访问凭据，数据可能无法读取。</span>
+          <Button size="small" icon={<ReloadOutlined />} onClick={() => window.location.reload()}>重新加载</Button>
+        </div>}
         <Content className="app-content">
-          <Outlet />
+          <div key={location.pathname} className="route-view">
+            {/* Route-level boundary: a chunk load must never blank the frame. */}
+            <Suspense fallback={<RouteSkeleton />}>
+              <Outlet />
+            </Suspense>
+          </div>
         </Content>
       </Layout>
       <Drawer
@@ -194,6 +202,7 @@ export function AppShell() {
       >
         {navigation}
       </Drawer>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </Layout>
   )
 }
@@ -204,7 +213,8 @@ function routeContextFor(pathname: string): string[] {
   if (pathname === '/validations') return ['数据接口', '接口验收']
   if (pathname === '/tasks') return ['任务中心', '定时任务']
   if (pathname.startsWith('/history')) return ['任务中心', pathname.endsWith('running') ? '运行中' : pathname.endsWith('exceptions') ? '异常任务' : '执行记录']
-  if (pathname === '/data' || pathname === '/operations') return ['数据管理', '数据浏览与维护']
+  if (pathname === '/data') return ['数据管理', '数据浏览与维护']
+  if (pathname === '/operations') return ['数据管理', '数据操作历史']
   if (pathname === '/analytics') return ['数据管理', '数据看板']
   if (pathname === '/system') return ['运维', '系统状态']
   if (pathname === '/settings') return ['设置']

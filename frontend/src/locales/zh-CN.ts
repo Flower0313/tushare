@@ -22,6 +22,9 @@ const statusLabels: Record<string, string> = {
   FAILED_AFTER_DELETE: '删除后同步失败', SYNC_RUNNING: '正在同步', DELETE_RUNNING: '正在删除',
   VALIDATING: '正在校验完整性', INCOMPLETE: '数据不完整', VALIDATION_FAILED: '完整性校验失败',
   SYNC_FAILED: '重新同步失败',
+  REVIEWED: '已复核', AUTO_IMPORTED: '自动导入',
+  PREVIEWED: '已预览', BLOCKED_BY_DUPLICATES: '存在重复键', CLEANING: '清理中',
+  READY: '待应用', APPLYING: '应用中',
 }
 
 const sourceLabels: Record<string, string> = {

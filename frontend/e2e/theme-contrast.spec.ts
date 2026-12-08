@@ -31,7 +31,8 @@ for (const mode of ['light', 'dark']) {
     await page.route('**/api/analytics/datasets', (route) => route.fulfill({ json: [{ id: 1, name: '行情数据集', source_type: 'TABLE', api_name: 'daily', fields: [], description: '' }, { id: 2, name: 'SQL 数据集', source_type: 'SQL', fields: [], description: '' }] }))
     await page.goto('/analytics')
     await page.getByRole('tab', { name: /数据集/ }).click()
-    const tags = page.locator('.analytics-resource__meta .ant-tag')
+    // Dataset meta labels are semantic pills, not AntD preset tags.
+    const tags = page.locator('.analytics-resource__meta .ant-tag, .analytics-resource__meta .tag-pill')
     await expect(tags).toHaveCount(4)
     for (const tag of await tags.all()) expect(await contrast(tag)).toBeGreaterThanOrEqual(4.5)
     expect(await contrast(page.getByRole('button', { name: '新建数据集' }).locator('span').last())).toBeGreaterThanOrEqual(4.5)
