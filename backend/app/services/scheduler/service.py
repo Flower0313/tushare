@@ -526,19 +526,24 @@ class SchedulerEngine:
                     next_run = CronSchedule.next_run(
                         schedule.cron_expression, schedule.timezone, basis
                     )
-                    await self._schedules.create_fire_and_execution(
-                        schedule=schedule,
-                        scheduled_at=scheduled_at,
-                        resolved_params={},
-                        task_key="",
-                        fields=schedule.fields,
-                        write_mode=schedule.write_mode,
-                        source="SCHEDULE",
-                        status="MISFIRED",
-                        message="Misfire policy skipped this occurrence",
-                        create_execution=False,
-                        next_run_at=next_run,
-                    )
+                    try:
+                        await self._schedules.create_fire_and_execution(
+                            schedule=schedule,
+                            scheduled_at=scheduled_at,
+                            resolved_params={},
+                            task_key="",
+                            fields=schedule.fields,
+                            write_mode=schedule.write_mode,
+                            source="SCHEDULE",
+                            status="MISFIRED",
+                            message="Misfire policy skipped this occurrence",
+                            create_execution=False,
+                            next_run_at=next_run,
+                        )
+                    except IntegrityError:
+                        # 这次 scheduled_at 已经有 fire 记录（历史上就是这样卡住的）：
+                        # 补一条 MISFIRED 会撞唯一约束，此时只需把 next_run_at 推到未来。
+                        await self._advance(schedule, basis)
                     continue
                 try:
                     execution = await self._service._fire(
@@ -553,6 +558,9 @@ class SchedulerEngine:
                     if execution is not None:
                         fired += 1
                 except ScheduleConflictError:
+                    # 该 scheduled_at 已被处理过（例如上一轮已创建 execution）。必须推进
+                    # next_run_at，否则调度会永远停在这一个时刻上重试。
+                    await self._advance(schedule, basis)
                     continue
                 except Exception as exc:
                     next_run = CronSchedule.next_run(
@@ -573,5 +581,16 @@ class SchedulerEngine:
                             next_run_at=next_run,
                         )
                     except IntegrityError:
-                        pass
+                        await self._advance(schedule, basis)
             return fired
+
+    async def _advance(self, schedule: Schedule, basis: datetime) -> None:
+        """把 next_run_at 推进到严格晚于当前时间的下一次触发。
+
+        这里只动 next_run_at，不写 ScheduleFire：这次触发要么已经产生过 fire，要么
+        本身就无法创建，重复记录没有意义，而停在原地会让调度永久停摆。
+        """
+        next_run = CronSchedule.next_run(
+            schedule.cron_expression, schedule.timezone, basis
+        )
+        await self._schedules.update(schedule.id, next_run_at=next_run)

@@ -285,6 +285,7 @@ docker compose ps           # 等待 backend healthy、frontend healthy
 - **`ANALYTICS_READ_DATABASE_URL` 未配置时 SQL 数据集一律拒绝执行**（fail closed），这是刻意行为，不要用写账号代替。
 - **迁移不可盲目回滚。** `alembic downgrade` 中 `20261207_0042` 的降级不是严格互逆（4 个字段只还原 2 个），仅在明确知道后果时使用。生产回滚优先使用备份 + `alembic upgrade head`。
 - **备份不是自动的。** 仓库只提供 `backend/tools/backup_database.py` 与步骤，定时排程与 WAL 归档需在部署环境自行落实。
+- **"全部代码 + 长区间"同步按天计请求量。** Tushare 单次最多返回 6000 行，而全市场一天就有 4000~5000 行，所以全代码模式会逐日下发：行情类接口（声明了 `trade_date`）按交易日历，公告类接口（只有 `start_date/end_date`）按自然日——公告在周末与节假日也会发布，按交易日切会漏数据。一次 5 年 `daily_basic` 约 1436 次请求。各接口限频差异极大（`report_rc` 仅 1 次/分钟），同一区间可能跑一整天，不要把它排成日常任务；指定具体股票时仍按月分片，开销很小。
 
 ### 备份与恢复
 

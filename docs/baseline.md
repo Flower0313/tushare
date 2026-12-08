@@ -15,11 +15,11 @@ remediation and deployment hardening).
 | Node.js | 24.14.0 |
 | npm | 11.9.0 |
 | PostgreSQL | 17.11 x86_64-windows |
-| Alembic head | `20261207_0042` |
+| Alembic head | `20261208_0043` |
 
 ## Verification baseline
 
-- Backend unit/API suite: `347 passed, 24 skipped, 3 deselected` (real upstream excluded;
+- Backend unit/API suite: `361 passed, 24 skipped, 3 deselected` (real upstream excluded;
   PostgreSQL integration tests are skipped in this run and executed separately below).
 - Frontend component tests: `37 passed` across 13 files.
 - Browser E2E: `30 passed, 7 skipped`. Every test mocks HTTP via `page.route`; the 7 skipped

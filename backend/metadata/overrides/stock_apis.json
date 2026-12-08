@@ -62,6 +62,7 @@
   },
   "daily_basic": {
     "status": "ACTIVE", "metadata_review": "VERIFIED", "needs_review": false,
+    "row_limit": 6000,
     "unique_keys": ["ts_code", "trade_date"],
     "fetch_strategy": {"type": "date_range", "start_param": "start_date", "end_param": "end_date", "chunk_unit": "month"},
     "default_order_by": [{"field": "trade_date", "direction": "desc"}, {"field": "ts_code", "direction": "asc"}],
@@ -81,6 +82,7 @@
   },
   "adj_factor": {
     "status": "ACTIVE", "metadata_review": "REVIEWED", "needs_review": false,
+    "row_limit": 6000,
     "unique_keys": ["ts_code", "trade_date"], "fetch_strategy": {"type": "single"},
     "default_order_by": [{"field": "trade_date", "direction": "desc"}, {"field": "ts_code", "direction": "asc"}]
   },

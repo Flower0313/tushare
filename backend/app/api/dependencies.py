@@ -39,6 +39,7 @@ from app.services.sync.schema_manager import TableSchemaManager
 from app.services.sync.strategies import QueryStrategyFactory
 from app.services.sync.submission import SyncSubmissionService
 from app.services.sync.task_lock import ApiMutationLockService
+from app.services.sync.trade_date_source import PostgresTradeDateSource
 from app.services.sync.type_mapper import TypeMapper
 from app.services.sync.unique_key_analysis import UniqueKeyAnalyzer
 from app.services.sync.unique_keys import UniqueKeyService
@@ -105,6 +106,7 @@ def get_preview_service(
         strategy_factory=QueryStrategyFactory(
             max_pages=settings.pagination_max_pages,
             code_source=PostgresCodeSource(engine),
+            trade_date_source=PostgresTradeDateSource(engine),
         ),
     )
 

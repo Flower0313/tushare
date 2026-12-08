@@ -45,6 +45,7 @@ from app.services.sync.schema_manager import TableSchemaManager
 from app.services.sync.strategies import QueryStrategyFactory
 from app.services.sync.sync import SyncService
 from app.services.sync.task_lock import ApiMutationLockService, TaskLockService
+from app.services.sync.trade_date_source import PostgresTradeDateSource
 from app.services.sync.transformer import DataTransformer
 from app.services.sync.type_mapper import TypeMapper
 from app.services.sync.worker import ExecutionWorker
@@ -127,6 +128,7 @@ def build_execution_worker(executor: TushareRequestExecutor) -> ExecutionWorker:
             strategies = QueryStrategyFactory(
                 max_pages=settings.pagination_max_pages,
                 code_source=PostgresCodeSource(engine),
+                trade_date_source=PostgresTradeDateSource(engine),
             )
             schema_manager = TableSchemaManager(engine, type_mapper)
             writer = PostgresDataWriter(engine, type_mapper)

@@ -45,7 +45,10 @@ class PreviewService:
             if code_value == "__ALL__":
                 sample_ts_code = query_params.get("ts_code")
                 if sample_ts_code:
-                    message = "全部代码预览仅抽取第一批；同步由 Worker 按代码分片执行。"
+                    message = (
+                        "全部代码预览仅抽取第一个分片；"
+                        "同步由 Worker 按分片策略（逐日或按代码）执行。"
+                    )
                     details = {"sample_ts_code": sample_ts_code}
                 else:
                     message = "已按接口的全市场查询策略预览；页面仅展示预览行数上限。"
