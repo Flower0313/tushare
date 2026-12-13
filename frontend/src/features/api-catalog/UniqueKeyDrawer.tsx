@@ -151,7 +151,7 @@ export function UniqueKeyDrawer({ detail, open, onClose, onChanged }: Props) {
           {cleanupPreview && <Alert type="warning" showIcon message={`将删除 ${formatNumber(cleanupPreview.rows_to_delete)} 行，保留 ${formatNumber(cleanupPreview.rows_to_keep)} 行。`} action={<Button danger loading={busy} onClick={cleanupAndApply}>清理并切换唯一键</Button>} />}
         </>}
       </div>}
-      <div className="unique-key-danger-zone"><Typography.Title level={5}>高级危险操作</Typography.Title><Typography.Paragraph type="secondary">清空并重同步只有在元数据完整性策略允许且最终校验通过后才会成功。当前策略：<code>{resetPolicy.type}</code></Typography.Paragraph><Button danger disabled={resetDisabled} loading={busy} onClick={resetTable}>清空整表并全量重同步</Button>{resetDisabled && <Typography.Text type="secondary">{resetSafety.reason}；界面已禁止发起重置。</Typography.Text>}</div>
+      <div className="unique-key-danger-zone"><Typography.Title level={5}>高级危险操作</Typography.Title><Typography.Paragraph type="secondary">清空并重同步只有在元数据完整性策略允许且最终校验通过后才会成功。当前策略：<code>{resetPolicy.type}</code></Typography.Paragraph><Space wrap><Button danger disabled={resetDisabled} loading={busy} onClick={resetTable}>清空整表并全量重同步</Button>{resetDisabled && <Typography.Text type="secondary">{resetSafety.reason}；界面已禁止发起重置。</Typography.Text>}</Space></div>
     </div>
     <DangerActionDialog open={Boolean(resetPreview)} title={`确认清空并重同步 ${detail.api_name}？`} explanation="系统将先清空目标表、迁移唯一约束，再异步创建幂等更新任务。同步成功后仍需通过完整性校验。" impact={resetPreview ? `将删除 ${formatNumber(resetPreview.rows_to_delete)} 行；校验策略：${resetPreview.completeness_policy.type}。校验失败时操作状态为“数据不完整”。` : ''} confirmText="确认清空并重同步" loading={busy} onConfirm={confirmReset} onCancel={() => setResetPreview(null)} />
   </Drawer>

@@ -39,15 +39,16 @@ async function mockApi(page: Page) {
       status: 'ACTIVE', metadata_review: 'VERIFIED', maturity: 'PRODUCTION', validation_status: 'PRODUCTION_VALIDATED',
       subcategory: '行情数据', points_required: 2000, row_limit: 6000, rate_limit: {},
       params: [
-        { name: 'ts_code', data_type: 'str', required: false, input_kind: 'text', description: '股票代码', constraints: { allow_all: true }, format: null, enum_values: [], default_value: null },
-        { name: 'trade_date', data_type: 'str', required: false, input_kind: 'date', description: '交易日期', constraints: {}, format: 'YYYYMMDD', enum_values: [], default_value: null },
+        { name: 'ts_code', type: 'str', required: false, input_kind: 'text', description: '股票代码', constraints: { allow_all: true }, format: null, enum_values: [], default_value: null },
+        { name: 'trade_date', type: 'str', required: false, input_kind: 'date', description: '交易日期', constraints: {}, format: 'YYYYMMDD', enum_values: [], default_value: null },
       ],
       fields: [
-        { name: 'ts_code', data_type: 'str', description: '股票代码' },
-        { name: 'trade_date', data_type: 'str', description: '交易日期' },
-        { name: 'close', data_type: 'float', description: '收盘价' },
+        { name: 'ts_code', type: 'str', description: '股票代码' },
+        { name: 'trade_date', type: 'str', description: '交易日期' },
+        { name: 'close', type: 'float', description: '收盘价' },
       ],
       fetch_strategy: { type: 'date_range' }, unique_keys: ['ts_code', 'trade_date'], default_order_by: [],
+      reset_completeness_policy: { type: 'NONE' }, default_unique_keys: ['ts_code', 'trade_date'], effective_unique_keys: ['ts_code', 'trade_date'],
     },
   }))
   await page.route('**/api/system/health', (route) => route.fulfill({
@@ -163,6 +164,32 @@ for (const mode of ['light', 'dark'] as const) {
     })
   })
 }
+
+test('宽屏工作区各页面共用同一条对齐线', async ({ page }) => {
+  await mockApi(page)
+  await page.setViewportSize({ width: 2560, height: 1279 })
+  const routes = ['/overview', '/apis', '/apis/daily', '/history', '/tasks', '/metadata', '/settings', '/system', '/validations', '/operations']
+  for (const path of routes) {
+    await page.goto(path)
+    await expect(page.locator('h1').first(), path).toBeVisible()
+    const frame = page.locator('.route-view')
+    const panel = frame.locator(':scope > :first-child:not(.route-skeleton)')
+    await expect(panel).toBeVisible()
+    const bounds = await frame.boundingBox()
+    const box = await panel.boundingBox()
+    expect(box!.x, path).toBeCloseTo(bounds!.x, 0)
+    expect(box!.width, path).toBeCloseTo(bounds!.width, 0)
+    if (path === '/apis') {
+      await page.locator('.catalog-topic__trigger').first().click()
+      await expect(page.locator('.catalog-section__trigger').first()).toBeVisible()
+      await shot(page, 'wide-catalog', false)
+    }
+    if (path === '/history') {
+      await expect(page.locator('.history-page .ant-table-row').first()).toBeVisible()
+      await shot(page, 'wide-history', false)
+    }
+  }
+})
 
 test.describe('structure checks', () => {
   test.use({ viewport: { width: 1440, height: 900 } })

@@ -1,52 +1,75 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { EChartsCoreOption } from 'echarts/core'
 import type { ChartData, ChartVisualSpec } from '../../api/analytics'
+import type { MarketColorScheme } from '../theme/themeContext'
 import { chartOption } from './chartOptionFactory'
 import './EChartRenderer.css'
 
-interface Props { chart: ChartVisualSpec; data: ChartData; className?: string }
+interface Props {
+  chart: ChartVisualSpec
+  data: ChartData
+  className?: string
+  resetTrigger?: number
+  onHoverRow?: (row: ChartData['rows'][number] | null) => void
+}
 
 type Renderer = {
   setOption: (option: object, opts?: object) => void
   resize: () => void
   dispose: () => void
+  on: (event: string, handler: (param: { dataIndex?: number; data?: unknown }) => void) => void
+  off: (event: string) => void
 }
 
 function prefersReducedMotion() {
-  return typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
+function readMarketScheme(): MarketColorScheme {
+  return document.documentElement.dataset.marketPalette === 'intl' ? 'intl' : 'cn'
 }
 
 function pointCount(data: ChartData) {
   return data.rows?.length ?? data.points?.length ?? 0
 }
 
-export function EChartRenderer({ chart, data, className }: Props) {
+export function EChartRenderer({ chart, data, className, resetTrigger = 0, onHoverRow }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const instance = useRef<Renderer | null>(null)
   const latestOption = useRef<EChartsCoreOption>({})
-  // What the live instance is currently showing, so option effects can tell a theme
-  // swap from a data refresh without guessing.
-  const rendered = useRef<{ dark: boolean; data: ChartData; count: number } | null>(null)
-  const streaming = useRef({ dark: false, data })
+  const hoverCallback = useRef(onHoverRow)
+  hoverCallback.current = onHoverRow
+
+  const rendered = useRef<{ dark: boolean; marketScheme: MarketColorScheme; data: ChartData; count: number } | null>(null)
   const [error, setError] = useState(false)
   const [dark, setDark] = useState(document.documentElement.dataset.theme === 'dark')
+  const [marketScheme, setMarketScheme] = useState<MarketColorScheme>(readMarketScheme)
   const [reducedMotion, setReducedMotion] = useState(prefersReducedMotion)
-  streaming.current = { dark, data }
+  const streaming = useRef({ dark, marketScheme, data })
+  streaming.current = { dark, marketScheme, data }
+
   const option = useMemo(
-    () => chartOption(chart, data, dark, { enabled: !reducedMotion, duration: 200 }),
-    [chart, data, dark, reducedMotion],
+    () => chartOption(chart, data, dark, { enabled: !reducedMotion, duration: 200 }, marketScheme),
+    [chart, data, dark, reducedMotion, marketScheme],
   )
   latestOption.current = option
 
   useEffect(() => {
-    const observer = new MutationObserver(() => setDark(document.documentElement.dataset.theme === 'dark'))
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    const observer = new MutationObserver(() => {
+      setDark(document.documentElement.dataset.theme === 'dark')
+      setMarketScheme(readMarketScheme())
+    })
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'data-market-palette'],
+    })
     return () => observer.disconnect()
   }, [])
 
-  // Charts are canvas, so the CSS reduced-motion block cannot reach them.
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     const query = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -60,17 +83,29 @@ export function EChartRenderer({ chart, data, className }: Props) {
     let cancelled = false
     const target = host.current
     let resize: ResizeObserver | null = null
-    void import('./echartsRuntime').then(({ echarts }) => {
-      if (cancelled || !target) return
-      const renderer = echarts.init(target)
-      instance.current = renderer
-      // `replaceMerge` swaps series without wiping dataZoom, legend selection or the
-      // viewer's current window — `notMerge` reset all three on every theme change.
-      renderer.setOption(latestOption.current, { replaceMerge: ['series'] })
-      rendered.current = { ...streaming.current, count: pointCount(streaming.current.data) }
-      resize = new ResizeObserver(() => renderer.resize())
-      resize.observe(target)
-    }).catch(() => { if (!cancelled) setError(true) })
+    void import('./echartsRuntime')
+      .then(({ echarts }) => {
+        if (cancelled || !target) return
+        const renderer = echarts.init(target) as unknown as Renderer
+        instance.current = renderer
+        renderer.setOption(latestOption.current, { replaceMerge: ['series'] })
+        rendered.current = { ...streaming.current, count: pointCount(streaming.current.data) }
+        renderer.on('updateAxisPointer', (param: { dataIndex?: number; data?: unknown }) => {
+          const cb = hoverCallback.current
+          if (!cb) return
+          const axesInfo = (param as unknown as { axesInfo?: Array<{ value?: number }> }).axesInfo
+          const idx = axesInfo?.[0]?.value ?? param.dataIndex
+          if (typeof idx === 'number' && streaming.current.data.rows[idx]) {
+            cb(streaming.current.data.rows[idx])
+          }
+        })
+        renderer.on('globalout', () => hoverCallback.current?.(null))
+        resize = new ResizeObserver(() => renderer.resize())
+        resize.observe(target)
+      })
+      .catch(() => {
+        if (!cancelled) setError(true)
+      })
     return () => {
       cancelled = true
       resize?.disconnect()
@@ -78,7 +113,6 @@ export function EChartRenderer({ chart, data, className }: Props) {
       instance.current = null
       rendered.current = null
     }
-    // Instance is created once per mount; later option changes use the effect below.
   }, [])
 
   useEffect(() => {
@@ -86,22 +120,28 @@ export function EChartRenderer({ chart, data, className }: Props) {
     if (!renderer) return
     const last = rendered.current
     const count = pointCount(data)
-    const themeOnly = last !== null && last.dark !== dark && last.data === data
+    const visualOnly =
+      last !== null &&
+      (last.dark !== dark || last.marketScheme !== marketScheme) &&
+      last.data === data
     const shrunk = last !== null && count < last.count
-    rendered.current = { dark, data, count }
-    if (themeOnly) {
-      // A theme swap keeps the reading position: no zoom reset, no animation.
+    rendered.current = { dark, marketScheme, data, count }
+    if (visualOnly) {
+      // Theme or market-palette swap preserves zoom and legend selection with 0ms delay.
       renderer.setOption(
-        { ...option, animation: reducedMotion ? false : true, animationDuration: 0, animationDurationUpdate: 0 },
+        { ...option, animation: !reducedMotion, animationDuration: 0, animationDurationUpdate: 0 },
         { replaceMerge: ['series'] },
       )
       return
     }
     renderer.setOption(option, { replaceMerge: ['series'] })
-    // If the new result set is smaller than the window the viewer was inspecting,
-    // that window now points at empty space — reset it explicitly.
     if (shrunk) renderer.setOption({ dataZoom: [{ start: 0, end: 100 }, { start: 0, end: 100 }] })
-  }, [option, dark, data, reducedMotion])
+  }, [option, dark, marketScheme, data, reducedMotion])
+
+  useEffect(() => {
+    if (!resetTrigger || !instance.current) return
+    instance.current.setOption({ dataZoom: [{ start: 0, end: 100 }, { start: 0, end: 100 }] })
+  }, [resetTrigger])
 
   if (error) return <div role="alert" className="analytics-chart-error">图表渲染失败，请刷新后重试。</div>
   return <div ref={host} className={`analytics-echart ${className ?? ''}`} role="img" aria-label={chart.title} />

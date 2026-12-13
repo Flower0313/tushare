@@ -61,4 +61,29 @@ describe('统一 ECharts 选项', () => {
     const series = option.series as Array<{ symbolSize: (values: number[]) => number }>
     expect(series[0].symbolSize([0, 100, 1, 2])).toBe(30)
   })
+
+  it('K 线支持右置价格 Y 轴、均线叠加、最新价标线与国际涨跌色切换', () => {
+    const rows = Array.from({ length: 6 }, (_, i) => ({
+      trade_date: `2026-10-0${i + 1}`,
+      open: 10 + i,
+      close: 11 + i,
+      low: 9 + i,
+      high: 12 + i,
+      vol: 100 * (i + 1),
+    }))
+    const data = { columns: ['trade_date', 'open', 'close', 'low', 'high', 'vol'], rows, points: [], truncated: false } satisfies ChartData
+    const cfg = { time_field: 'trade_date', open_field: 'open', close_field: 'close', low_field: 'low', high_field: 'high', volume_field: 'vol' }
+    const cnOption = chartOption(chart('candlestick', cfg), data, true, undefined, 'cn')
+    const intlOption = chartOption(chart('candlestick', cfg), data, true, undefined, 'intl')
+
+    const yAxes = cnOption.yAxis as Array<{ position?: string }>
+    expect(yAxes[0].position).toBe('right')
+
+    const cnSeries = cnOption.series as Array<{ type: string; name?: string; itemStyle?: { color?: string; color0?: string }; markLine?: { data?: Array<{ yAxis: number }> } }>
+    const intlSeries = intlOption.series as Array<{ itemStyle?: { color?: string; color0?: string } }>
+    expect(cnSeries.map((s) => s.name)).toEqual(['价格', '成交量', 'MA5', 'MA10', 'MA20'])
+    expect(cnSeries[0].markLine?.data?.[0].yAxis).toBe(16)
+    expect(cnSeries[0].itemStyle?.color).toBe('#ff5b6b')
+    expect(intlSeries[0].itemStyle?.color).toBe('#26c995')
+  })
 })

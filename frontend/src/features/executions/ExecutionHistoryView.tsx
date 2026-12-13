@@ -3,6 +3,7 @@ import type { ColumnsType, TablePaginationConfig } from 'antd/es/table'
 import { useMemo } from 'react'
 import { isUnauthorized } from '../../api/client'
 import { ExecutionDetail } from '../../components/ExecutionDetail'
+import { CopyCode } from '../../components/ui/CopyCode'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { StatePanel } from '../../components/ui/StatePanel'
 import { StatusBadge } from '../../components/ui/StatusBadge'
@@ -42,14 +43,14 @@ export function ExecutionTable({ model }: { model: ExecutionHistoryController })
     // what a person actually needs; timestamps and volumes follow the horizontal scroll.
     { title: '接口名称', dataIndex: 'api_name', width: 150, ellipsis: true, render: (apiName: string) => apiTitles.get(apiName) ?? '—' },
     { title: '状态', dataIndex: 'status', width: 108, render: (status: ExecutionRecord['status']) => <StatusBadge value={status} /> },
-    { title: '开始时间', dataIndex: 'started_at', width: 126, render: (value: string | null, row) => formatDateTime(value ?? row.queued_at) },
-    { title: 'API', dataIndex: 'api_name', width: 136, responsive: ['md'], render: (apiName: string) => <code className="api-identifier">{apiName}</code> },
+    { title: '开始时间', dataIndex: 'started_at', width: 174, render: (value: string | null, row) => formatDateTime(value ?? row.queued_at) },
+    { title: 'API', key: 'identifier', dataIndex: 'api_name', width: 144, ellipsis: true, responsive: ['md'], render: (apiName: string) => <code className="api-identifier">{apiName}</code> },
     { title: '模式', dataIndex: 'write_mode', responsive: ['lg'] },
-    { title: '页数', dataIndex: 'pages_completed', responsive: ['lg'] },
-    { title: '进度', dataIndex: 'progress_message', ellipsis: true, render: progressLabel },
-    { title: '收到', dataIndex: 'rows_received', responsive: ['xl'], render: formatNumber },
-    { title: '写入', dataIndex: 'rows_written', responsive: ['xl'], render: formatNumber },
-    { title: '耗时', dataIndex: 'duration_ms', responsive: ['md'], render: formatDuration },
+    { title: '页数', dataIndex: 'pages_completed', align: 'right', responsive: ['lg'] },
+    { title: '进度', dataIndex: 'progress_message', render: (value) => { const label = progressLabel(value); return <span className="execution-progress" title={label}>{label}</span> } },
+    { title: '收到', dataIndex: 'rows_received', align: 'right', responsive: ['xl'], render: formatNumber },
+    { title: '写入', dataIndex: 'rows_written', align: 'right', responsive: ['xl'], render: formatNumber },
+    { title: '耗时', dataIndex: 'duration_ms', align: 'right', responsive: ['md'], render: formatDuration },
     { title: '操作', fixed: 'right', width: 92, render: (_: unknown, row) => <Button type="link" loading={model.detailLoadingId === row.execution_id} onClick={() => void model.openDetail(row.execution_id)}>详情</Button> },
   ]
   function changePage(pagination: TablePaginationConfig) {
@@ -83,7 +84,7 @@ export function ExecutionDetailDrawer({ model }: { model: ExecutionHistoryContro
     open={detail !== null || pending}
     width="min(57.5rem, 100vw)"
     title={detail
-      ? <div className="drawer-title"><span>执行详情</span><code>{detail.api_name}</code><StatusBadge value={detail.status} /></div>
+      ? <div className="drawer-title"><span>执行详情</span><CopyCode value={detail.api_name} /><CopyCode value={detail.execution_id} title="复制执行 ID" /><StatusBadge value={detail.status} /></div>
       : <div className="drawer-title"><span>执行详情</span><code>{model.detailLoadingId ?? ''}</code><Spin size="small" /></div>}
     className="execution-detail-drawer"
     onClose={model.closeDetail}

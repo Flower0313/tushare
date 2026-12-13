@@ -3,6 +3,7 @@ import { Alert, Button, Spin } from 'antd'
 import { lazy, Suspense, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MetadataTable } from '../../components/MetadataTable'
+import { CopyCode } from '../../components/ui/CopyCode'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useSectionSpy } from '../../hooks/useSectionSpy'
 import type { ApiMetadataDetail } from '../../types/metadata'
@@ -20,7 +21,7 @@ export function ApiDetailDocument({ detail, onMetadataChanged }: { detail: ApiMe
   return <div className="api-document">
     <button className="back-link" type="button" onClick={() => navigate('/apis')}><ArrowLeftOutlined /> 返回接口目录</button>
     <header className="api-document__hero">
-      <div className="api-document__identity"><div className="api-document__badges"><StatusBadge value={detail.status} /><StatusBadge value={detail.maturity} /><span className="category-chip">{detail.subcategory}</span></div><div className="api-title-line"><h1>{detail.api_title}</h1><code className="api-identifier">{detail.api_name}</code></div><p>{detail.description}</p></div>
+      <div className="api-document__identity"><div className="api-document__badges"><StatusBadge value={detail.status} /><StatusBadge value={detail.maturity} /><span className="category-chip">{detail.subcategory}</span></div><div className="api-title-line"><h1>{detail.api_title}</h1><CopyCode value={detail.api_name} className="api-identifier" /></div><p>{detail.description}</p></div>
       <div className="api-document__actions"><Button type="primary" size="large" icon={<PlayCircleOutlined />} disabled={detail.status !== 'ACTIVE'} onClick={() => setPreviewOpen(true)}>运行接口</Button></div>
     </header>
     <nav className="document-tabs" aria-label="接口文档章节">

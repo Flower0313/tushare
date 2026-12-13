@@ -11,6 +11,7 @@ import {
 import { listApis } from '../api/metadata'
 import type { ApiMetadataSummary } from '../types/metadata'
 import { StudioPanelResizer } from '../components/analytics/StudioPanelResizer'
+import { okxCodeMirrorTheme } from '../components/theme/codeMirrorTheme'
 import './analyticsWorkbench.css'
 
 const aggregateOptions = [
@@ -51,6 +52,7 @@ export function DatasetWorkbenchPage() {
   const [sourceOpen, setSourceOpen] = useState(true)
   const [dirty, setDirty] = useState(false)
   const [dark, setDark] = useState(document.documentElement.dataset.theme === 'dark')
+  const cmTheme = useMemo(() => okxCodeMirrorTheme(dark), [dark])
   const codeMirrorRef = useRef<ReactCodeMirrorRef>(null)
 
   useEffect(() => {
@@ -223,7 +225,7 @@ export function DatasetWorkbenchPage() {
       <section className="analytics-studio__center">
         <div className="analytics-studio__section-head"><div><strong><CodeOutlined /> 查询定义</strong><p>{sourceType === 'SQL' ? '仅允许只读 PostgreSQL SELECT 查询；结果不会被复制或物化。' : '选择一张已登记表，并配置可复用的语义字段。'}</p></div><Button size="small" onClick={() => setSourceOpen(!sourceOpen)}>{sourceOpen ? '隐藏数据源' : '显示数据源'}</Button></div>
         <div className="analytics-studio__editor-area">
-          {sourceType === 'SQL' ? <CodeMirror ref={codeMirrorRef} value={sqlText} extensions={[sqlLanguage({ upperCaseKeywords: true })]} basicSetup={{ lineNumbers: true, highlightActiveLine: true, bracketMatching: true }} onChange={(value) => { setSqlText(value); setDirty(true); setInspect(null) }} height="100%" theme={dark ? 'dark' : 'light'} aria-label="SQL 编辑器" /> : <div className="analytics-studio__table-source"><DatabaseOutlined /><h2>{apiName ? `tushare.${apiName}` : '选择数据源表'}</h2><p>左侧选择已同步的接口数据表。字段不会复制，图表直接查询源表。</p><Select showSearch optionFilterProp="label" placeholder="选择接口数据表" value={apiName} onChange={(value) => { setApiName(value); setFields([]); setDirty(true) }} options={apis.filter((item) => item.status === 'ACTIVE').map((api) => ({ value: api.api_name, label: `${api.api_title} · ${api.api_name}` }))} /></div>}
+          {sourceType === 'SQL' ? <CodeMirror ref={codeMirrorRef} value={sqlText} extensions={[sqlLanguage({ upperCaseKeywords: true })]} basicSetup={{ lineNumbers: true, highlightActiveLine: true, bracketMatching: true }} onChange={(value) => { setSqlText(value); setDirty(true); setInspect(null) }} height="100%" theme={cmTheme} aria-label="SQL 编辑器" /> : <div className="analytics-studio__table-source"><DatabaseOutlined /><h2>{apiName ? `tushare.${apiName}` : '选择数据源表'}</h2><p>左侧选择已同步的接口数据表。字段不会复制，图表直接查询源表。</p><Select showSearch optionFilterProp="label" placeholder="选择接口数据表" value={apiName} onChange={(value) => { setApiName(value); setFields([]); setDirty(true) }} options={apis.filter((item) => item.status === 'ACTIVE').map((api) => ({ value: api.api_name, label: `${api.api_title} · ${api.api_name}` }))} /></div>}
         </div>
         <div className="analytics-studio__preview"><div className="analytics-studio__section-head"><strong>结果预览 / 字段结构</strong><span>{schemaCurrent ? inspect?.rows?.length ?? 0 : 0} 行 · {visibleFields.length} 字段</span></div>
           {error && <Alert type="error" showIcon message={error} className="analytics-studio__alert" />}

@@ -6,7 +6,7 @@ import {
   restoreEnvironmentTushareToken,
   type TushareTokenStatus,
 } from '../api/settings'
-import type { ThemeMode } from '../components/theme/themeContext'
+import type { MarketColorScheme, ThemeMode } from '../components/theme/themeContext'
 import { useTheme } from '../components/theme/useTheme'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StatePanel } from '../components/ui/StatePanel'
@@ -19,7 +19,7 @@ const sourceLabels: Record<TushareTokenStatus['source'], string> = {
 }
 
 export function SettingsPage() {
-  const { mode, setMode } = useTheme()
+  const { mode, setMode, marketScheme, setMarketScheme } = useTheme()
   const [tokenStatus, setTokenStatus] = useState<TushareTokenStatus | null>(null)
   const [token, setToken] = useState('')
   const [loading, setLoading] = useState(true)
@@ -93,17 +93,33 @@ export function SettingsPage() {
       />}
 
       <section className="settings-section">
-        <h2>界面主题</h2>
-        <p>选择浅色、深色，或自动跟随操作系统。</p>
-        <Segmented
-          value={mode}
-          onChange={(value) => setMode(value as ThemeMode)}
-          options={[
-            { label: '浅色', value: 'light' },
-            { label: '深色', value: 'dark' },
-            { label: '跟随系统', value: 'system' },
-          ]}
-        />
+        <div className="settings-prefs-grid">
+          <div className="settings-pref-block">
+            <h2>界面主题</h2>
+            <p>选择纯净浅色、纯黑暗黑，或自动跟随操作系统。</p>
+            <Segmented
+              value={mode}
+              onChange={(value) => setMode(value as ThemeMode)}
+              options={[
+                { label: '浅色', value: 'light' },
+                { label: '深色', value: 'dark' },
+                { label: '跟随系统', value: 'system' },
+              ]}
+            />
+          </div>
+          <div className="settings-pref-block">
+            <h2>行情涨跌配色</h2>
+            <p>应用于 K 线、成交量、交叉表与指标变化胶囊。</p>
+            <Segmented
+              value={marketScheme}
+              onChange={(value) => setMarketScheme(value as MarketColorScheme)}
+              options={[
+                { label: '红涨绿跌（A 股）', value: 'cn' },
+                { label: '绿涨红跌（国际）', value: 'intl' },
+              ]}
+            />
+          </div>
+        </div>
       </section>
 
       <section className="settings-section settings-credential">

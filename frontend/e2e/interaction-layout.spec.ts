@@ -76,17 +76,19 @@ test('主题菜单打开后不会与悬浮提示重叠', async ({ page }) => {
   await expect(page.locator('.ant-tooltip:visible')).toHaveCount(0)
 })
 
-test('较矮窗口中侧栏状态不会覆盖导航操作', async ({ page }) => {
+test('较矮窗口中顶栏导航与右侧工具入口不重叠', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/tasks')
 
-  const lastMenuItem = page.getByRole('menuitem', { name: '设置' })
-  const environment = page.locator('.primary-sider .rail-footnote')
-  await lastMenuItem.scrollIntoViewIfNeeded()
-  const menuBox = await lastMenuItem.boundingBox()
-  const environmentBox = await environment.boundingBox()
+  const nav = page.locator('.top-nav')
+  const tools = page.locator('.header-tools')
+  const settingsBtn = page.getByRole('button', { name: '设置' })
+  await expect(nav).toBeVisible()
+  await expect(settingsBtn).toBeVisible()
 
-  expect(menuBox).not.toBeNull()
-  expect(environmentBox).not.toBeNull()
-  expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(environmentBox!.y)
+  const navBox = await nav.boundingBox()
+  const toolsBox = await tools.boundingBox()
+  expect(navBox).not.toBeNull()
+  expect(toolsBox).not.toBeNull()
+  expect(navBox!.x + navBox!.width).toBeLessThanOrEqual(toolsBox!.x)
 })

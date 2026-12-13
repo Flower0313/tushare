@@ -19,9 +19,9 @@ export function ScheduleTable({ center }: { center: ScheduleCenterController }) 
   const compact = screens.md === false
   const scheduleColumns: ColumnsType<ScheduleRecord> = [
     { title: '任务名称', dataIndex: 'name', width: 168, render: (value, row) => <div><strong>{value}</strong><code className="schedule-api">{row.job_type === 'SQL_TRANSFORM' ? `${row.target_schema}.${row.target_table}` : row.api_name}</code></div> },
-    { title: '调度规则', width: 100, render: (_, row) => <><code>{row.cron_expression}</code><small className="cell-secondary">{row.timezone}</small></> },
+    { title: '调度规则', width: 126, render: (_, row) => <><code>{row.cron_expression}</code><small className="cell-secondary">{row.timezone}</small></> },
     { title: '参数 / SQL', dataIndex: 'params', ellipsis: true, render: (value, row) => <code>{row.job_type === 'SQL_TRANSFORM' ? summarizeSql(row.sql_text) : summarizeParams(value)}</code> },
-    { title: '状态', width: 68, render: (_, row) => <StatusBadge value={row.enabled ? 'ENABLED' : 'PAUSED'} /> },
+    { title: '状态', width: 84, render: (_, row) => <StatusBadge value={row.enabled ? 'ENABLED' : 'PAUSED'} /> },
     { title: '上次运行', dataIndex: 'last_scheduled_at', width: 112, render: formatDateTime },
     { title: '下次运行', dataIndex: 'next_run_at', width: 112, render: formatDateTime },
     {

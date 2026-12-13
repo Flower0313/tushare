@@ -1,4 +1,5 @@
-import { Alert, Button, DatePicker, Drawer, Empty, Form, Input, Modal, Select, Space, Spin, Switch, message } from 'antd'
+import { DownOutlined } from '@ant-design/icons'
+import { Alert, Button, DatePicker, Drawer, Dropdown, Empty, Form, Input, Modal, Select, Space, Spin, Switch, message } from 'antd'
 import dayjs from 'dayjs'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -251,7 +252,53 @@ export function DashboardWorkspace({ dashboards, datasets, onChanged, studio = f
       </article>)}</aside>}
       {studio && <>
       <div className="analytics-board-canvas">
-        {current && <div className="analytics-board-head"><div><h2>{current.name}</h2><p>{current.description || '当前看板的数据会随源表更新。'}</p><small>发布状态：{publication?.status === 'PUBLISHED' ? `已发布 · 第 ${publication.version} 版` : publication?.status === 'EXPIRED' ? '已过期' : publication?.status === 'REVOKED' ? '已取消' : '草稿'}</small></div><Space wrap><Button onClick={() => navigate(`/analytics/dashboards/${current.id}/controls`)}>查询控件</Button><Button onClick={() => showDashboardEditor(current)}>编辑看板</Button><Button danger type="text" onClick={() => removeDashboard()}>删除</Button><Button type="primary" disabled={!datasets.length} onClick={() => showChartEditor()}>添加图表</Button>{publication?.status === 'PUBLISHED' ? <><Button onClick={publishAgain}>更新发布</Button><Button onClick={() => { publishForm.setFieldsValue({ ...publication.settings, expires_at_picker: publication.settings.expires_at ? dayjs(publication.settings.expires_at) : undefined, password: undefined, remove_password: false }); setPublishOpen(true) }}>发布设置</Button><Button onClick={() => void copyLink()}>复制链接</Button><Button onClick={() => window.open(new URL(publication.public_url ?? '', location.origin).toString(), '_blank', 'noopener')}>打开发布页</Button><Button onClick={rotate}>更换链接</Button><Button danger onClick={revoke}>取消发布</Button></> : <Button type="primary" onClick={() => { publishForm.setFieldsValue({ name: publication?.settings.name || current.name, allow_url_parameters: true, allow_viewer_edit_url: true, refresh_seconds: 0, theme: 'system', show_title: true, show_updated_at: true, remove_password: false }); setPublishOpen(true) }}>发布</Button>}</Space></div>}
+        {current && <div className="analytics-board-head">
+          <div>
+            <h2>{current.name}</h2>
+            <p>{current.description || '当前看板的数据会随源表更新。'}</p>
+            <small>发布状态：{publication?.status === 'PUBLISHED' ? `已发布 · 第 ${publication.version} 版` : publication?.status === 'EXPIRED' ? '已过期' : publication?.status === 'REVOKED' ? '已取消' : '草稿'}</small>
+          </div>
+          <Space wrap>
+            <Button onClick={() => navigate(`/analytics/dashboards/${current.id}/controls`)}>查询控件</Button>
+            <Button disabled={!datasets.length} onClick={() => showChartEditor()}>添加图表</Button>
+            {publication?.status === 'PUBLISHED'
+              ? <Button type="primary" onClick={publishAgain}>更新发布</Button>
+              : <Button type="primary" onClick={() => { publishForm.setFieldsValue({ name: publication?.settings.name || current.name, allow_url_parameters: true, allow_viewer_edit_url: true, refresh_seconds: 0, theme: 'system', show_title: true, show_updated_at: true, remove_password: false }); setPublishOpen(true) }}>发布</Button>}
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: [
+                  { key: 'edit', label: '编辑看板' },
+                  ...(publication?.status === 'PUBLISHED'
+                    ? [
+                        { type: 'divider' as const },
+                        { key: 'copy', label: '复制公开链接' },
+                        { key: 'open', label: '打开发布页' },
+                        { key: 'pub-settings', label: '发布设置' },
+                        { key: 'rotate', label: '更换公开链接' },
+                        { key: 'revoke', label: '取消发布', danger: true },
+                      ]
+                    : []),
+                  { type: 'divider' as const },
+                  { key: 'delete', label: '删除看板', danger: true },
+                ],
+                onClick: ({ key }) => {
+                  if (key === 'edit') showDashboardEditor(current)
+                  else if (key === 'copy') void copyLink()
+                  else if (key === 'open' && publication?.public_url) window.open(new URL(publication.public_url, location.origin).toString(), '_blank', 'noopener')
+                  else if (key === 'pub-settings' && publication) {
+                    publishForm.setFieldsValue({ ...publication.settings, expires_at_picker: publication.settings.expires_at ? dayjs(publication.settings.expires_at) : undefined, password: undefined, remove_password: false })
+                    setPublishOpen(true)
+                  } else if (key === 'rotate') rotate()
+                  else if (key === 'revoke') revoke()
+                  else if (key === 'delete') removeDashboard()
+                },
+              }}
+            >
+              <Button>管理 <DownOutlined /></Button>
+            </Dropdown>
+          </Space>
+        </div>}
         {!!current?.global_filters?.length && <DashboardFilterBar key={current.id} definitions={current.global_filters} datasets={datasets} value={activeFilters} onChange={setActiveFilters} />}
         {current && controls.length > 0 && <DashboardQueryControls key={`${current.id}:${JSON.stringify(controls)}`} dashboardId={current.id} controls={controls} layout={current.control_panel_layout} value={controlValues} onApply={(next) => setControlStates((states) => ({ ...states, [current.id]: next }))} onResize={resizeControlPanel} />}
         {error ? <Alert type="error" showIcon message="图表列表加载失败" action={<Button onClick={() => void reloadCharts()}>重试</Button>} /> : loading ? <Spin /> : charts.length ? <div className="analytics-chart-grid">{charts.map((chart) => {

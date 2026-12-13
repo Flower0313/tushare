@@ -11,8 +11,8 @@ export function DataOperationsPanel({ model }: { model: DataManagementController
     emptyText: <EmptyState title="还没有数据操作记录" description="删除、范围重刷与重新同步都会在这里留下审计记录。" />,
   }} columns={[
     { title: '时间', dataIndex: 'created_at', render: formatDateTime },
-    { title: '接口', dataIndex: 'api_name' }, { title: '操作', dataIndex: 'operation_type' },
-    { title: '状态', dataIndex: 'status', render: (value: string) => <StatusBadge value={value} /> }, { title: '影响行数', dataIndex: 'affected_rows', render: formatNumber },
+    { title: '接口', dataIndex: 'api_name' }, { title: '操作类型', dataIndex: 'operation_type' },
+    { title: '状态', dataIndex: 'status', render: (value: string) => <StatusBadge value={value} /> }, { title: '影响行数', dataIndex: 'affected_rows', align: 'right', render: formatNumber },
     { title: '操作', render: (_: unknown, row: DataOperationRecord) => ['FAILED_AFTER_DELETE', 'SYNC_FAILED', 'INCOMPLETE', 'VALIDATION_FAILED'].includes(row.status) ? <Button type="link" onClick={() => void model.retryOperation(row.operation_id).catch(() => message.error(operationError('重新同步提交失败')))}>重新同步</Button> : '—' },
   ]} /></section>
 }

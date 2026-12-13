@@ -1,4 +1,5 @@
-import { Alert, Button, Empty, Input, Skeleton, Table, message } from 'antd'
+import { BarChartOutlined, FullscreenOutlined, TableOutlined, UndoOutlined } from '@ant-design/icons'
+import { Alert, Button, Empty, Input, Modal, Skeleton, Table, Tooltip, message } from 'antd'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import {
@@ -24,6 +25,10 @@ function PublicChartCard({ publicKey, chart, values, revision, blocked, requestI
   const [data, setData] = useState<ChartData | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
+  const [resetTrigger, setResetTrigger] = useState(0)
+  const [fullscreenOpen, setFullscreenOpen] = useState(false)
+  const [hoveredRow, setHoveredRow] = useState<ChartData['rows'][number] | null>(null)
   const latestRequestId = useRef(requestId)
   latestRequestId.current = requestId
   const requestKey = JSON.stringify(values)
@@ -43,27 +48,78 @@ function PublicChartCard({ publicKey, chart, values, revision, blocked, requestI
     return () => controller.abort()
   }, [blocked, chart.public_id, publicKey, requestKey, revision])
 
-  return <section className={`public-chart public-chart--${chart.chart_type}`} style={{ height: chart.height_px ?? 320, gridColumn: `span ${chartColumns(chart.grid_span, chart.chart_type)}` }} aria-label={chart.title}>
+  const isEChart = !['table', 'pivot_table', 'number'].includes(chart.chart_type)
+  const hasData = Boolean(data && (data.rows.length || data.points.length))
+  const ohlcv = useMemo(() => {
+    if (chart.chart_type !== 'candlestick' || chart.config?.chart_type !== 'candlestick' || !data?.rows.length) return null
+    const cfg = chart.config
+    const ordered = [...data.rows].sort((a, b) => String(a[cfg.time_field]).localeCompare(String(b[cfg.time_field])))
+    const row = hoveredRow ?? ordered[ordered.length - 1]
+    if (!row) return null
+    const open = Number(row[cfg.open_field] ?? NaN)
+    const high = Number(row[cfg.high_field] ?? NaN)
+    const low = Number(row[cfg.low_field] ?? NaN)
+    const close = Number(row[cfg.close_field] ?? NaN)
+    const vol = cfg.volume_field ? Number(row[cfg.volume_field] ?? NaN) : null
+    const pct = Number.isFinite(open) && open !== 0 && Number.isFinite(close) ? ((close - open) / open) * 100 : null
+    return { time: String(row[cfg.time_field] ?? ''), open, high, low, close, vol, pct, isRise: close >= open }
+  }, [chart.chart_type, chart.config, data, hoveredRow])
+  const fmtNum = (val: number) => new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(val)
+
+  return <><section className={`public-chart public-chart--${chart.chart_type}`} style={{ height: chart.height_px ?? 320, gridColumn: `span ${chartColumns(chart.grid_span, chart.chart_type)}` }} aria-label={chart.title}>
     <header>
       <h2>{chart.title}</h2>
       <span className="public-chart__state" role="status" aria-live="polite">
         {blocked ? (data ? '缺少必填条件 · 显示上次结果' : '缺少必填条件') : loading ? (data ? '正在更新…' : '加载中…') : error && data ? '上次成功结果' : null}
       </span>
+      {hasData && <div className="analytics-chart__tools">
+        {isEChart && <>
+          <Tooltip title={viewMode === 'visual' ? '查看明细表' : '返回图表'}>
+            <Button size="small" type="text" className={viewMode === 'table' ? 'is-active' : undefined} aria-label={viewMode === 'visual' ? '查看明细表' : '返回图表'} icon={viewMode === 'visual' ? <TableOutlined /> : <BarChartOutlined />} onClick={() => setViewMode((current) => current === 'visual' ? 'table' : 'visual')} />
+          </Tooltip>
+          {viewMode === 'visual' && <Tooltip title="重置缩放">
+            <Button size="small" type="text" aria-label="重置缩放" icon={<UndoOutlined />} onClick={() => setResetTrigger((n) => n + 1)} />
+          </Tooltip>}
+        </>}
+        <Tooltip title="全屏查看">
+          <Button size="small" type="text" aria-label="全屏查看" icon={<FullscreenOutlined />} onClick={() => setFullscreenOpen(true)} />
+        </Tooltip>
+      </div>}
     </header>
+    {ohlcv && viewMode === 'visual' && <div className="analytics-chart__ohlcv" aria-label="K 线实时行情读数">
+      <span>{ohlcv.time}</span>
+      <span>开<b>{fmtNum(ohlcv.open)}</b></span>
+      <span>高<b>{fmtNum(ohlcv.high)}</b></span>
+      <span>低<b>{fmtNum(ohlcv.low)}</b></span>
+      <span>收<b className={ohlcv.isRise ? 'is-rise' : 'is-fall'}>{fmtNum(ohlcv.close)}</b></span>
+      {ohlcv.pct !== null && <span className={ohlcv.isRise ? 'is-rise' : 'is-fall'}>{ohlcv.pct >= 0 ? '+' : ''}{ohlcv.pct.toFixed(2)}%</span>}
+      {ohlcv.vol !== null && Number.isFinite(ohlcv.vol) && <span>量<b>{fmtNum(ohlcv.vol)}</b></span>}
+    </div>}
     <div className="public-chart__body">
       {blocked && !data ? <Alert type="warning" showIcon message="请填写必填查询条件" /> : null}
       {error && !data ? <Alert type="error" showIcon message="此图表查询失败" description={error} /> : null}
       {!data && loading ? <Skeleton active paragraph={{ rows: 4 }} /> : null}
-      {data && (data.rows.length || data.points.length) ? chart.chart_type === 'pivot_table' && data.pivot ?
-        <CrossTab pivot={data.pivot} /> : chart.chart_type === 'table' || chart.chart_type === 'pivot_table' ?
+      {data && (data.rows.length || data.points.length) ? viewMode !== 'table' && chart.chart_type === 'pivot_table' && data.pivot ?
+        <CrossTab pivot={data.pivot} /> : viewMode === 'table' || chart.chart_type === 'table' || chart.chart_type === 'pivot_table' ?
           <Table size="small" rowKey={(_, index) => String(index)} scroll={{ x: 'max-content', y: 350 }} pagination={false} dataSource={data.rows} columns={data.columns.map((name) => ({ title: name, dataIndex: name, key: name }))} /> : chart.chart_type === 'number' ?
             <strong className="public-chart__number">{new Intl.NumberFormat('zh-CN').format(data.points[0]?.value ?? 0)}</strong> :
-            <Suspense fallback={<Skeleton active />}><EChartRenderer chart={chart} data={data} className="public-chart__echart" /></Suspense>
+            <Suspense fallback={<Skeleton active />}><EChartRenderer chart={chart} data={data} className="public-chart__echart" resetTrigger={resetTrigger} onHoverRow={chart.chart_type === 'candlestick' ? setHoveredRow : undefined} /></Suspense>
         : !loading && !error && !blocked && data ? <Empty description="当前条件下没有数据" /> : null}
     </div>
     {data?.truncated && <footer>结果已截断，请缩小筛选范围。</footer>}
     {error && data && <footer className="public-chart__stale">刷新失败，以下是上次成功结果</footer>}
   </section>
+  <Modal open={fullscreenOpen} title={chart.title} footer={null} width="min(1200px, 94vw)" destroyOnHidden onCancel={() => setFullscreenOpen(false)}>
+    {data && <div style={{ height: 'min(72vh, 640px)', display: 'flex', flexDirection: 'column' }}>
+      {viewMode === 'table' || chart.chart_type === 'table'
+        ? <Table size="small" rowKey={(_, index) => String(index)} scroll={{ x: 'max-content', y: 520 }} pagination={false} dataSource={data.rows} columns={data.columns.map((name) => ({ title: name, dataIndex: name, key: name }))} />
+        : chart.chart_type === 'pivot_table' && data.pivot
+          ? <CrossTab pivot={data.pivot} />
+          : chart.chart_type === 'number'
+            ? <strong className="public-chart__number">{new Intl.NumberFormat('zh-CN').format(data.points[0]?.value ?? 0)}</strong>
+            : <Suspense fallback={<Skeleton active />}><EChartRenderer chart={chart} data={data} className="public-chart__echart" resetTrigger={resetTrigger} /></Suspense>}
+    </div>}
+  </Modal></>
 }
 
 
