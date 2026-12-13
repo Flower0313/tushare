@@ -314,11 +314,11 @@ class DateRangeStrategy(QueryStrategy):
         ):
             prepared_params.pop(self._code_param, None)
         if self._split_code_param and isinstance(prepared_params.get(self._code_param), str):
-            codes = [
+            codes = list(dict.fromkeys(
                 code.strip()
                 for code in prepared_params[self._code_param].split(",")
                 if code.strip()
-            ]
+            ))
             if len(codes) > 1:
                 index = 1
                 for code in codes:
@@ -459,6 +459,9 @@ class QueryStrategyFactory:
         if strategy_type == "offset":
             return OffsetPaginationStrategy(config, max_pages=self._max_pages)
         if strategy_type == "date_range":
+            # A comma-separated selection can produce a successful empty response.
+            if getattr(metadata, "api_name", None) in {"daily", "daily_basic"}:
+                config["split_code_param"] = True
             return DateRangeStrategy(config, self._trade_date_source)
         if strategy_type == "trade_date":
             return TradeDateStrategy(config)

@@ -1,5 +1,6 @@
 import {
   ApiOutlined,
+  CalendarOutlined,
   AppstoreOutlined,
   BarChartOutlined,
   CheckCircleOutlined,
@@ -106,10 +107,14 @@ export function AppShell() {
   const navigation = (
     <>
       <div className="brand">
-        <div className="brand-mark" aria-hidden="true"><span>TS</span></div>
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+          <path fill="#78eeff" d="M7 4h29l-4 7H3z"/>
+          <path fill="#8da9ff" d="M12 14h16l-4 7H8z"/>
+          <path fill="#706bff" d="M7 24h10l-4 8H3z"/>
+        </svg>
         <div>
           <Typography.Text className="brand-title">Tushare</Typography.Text>
-          <Typography.Text className="brand-subtitle">数据采集平台</Typography.Text>
+          <Typography.Text className="brand-subtitle">Data Platform</Typography.Text>
         </div>
       </div>
       <Menu
@@ -118,10 +123,10 @@ export function AppShell() {
         items={topLevelItems}
         onClick={({ key }) => navigateTo(key)}
       />
-      <div className="rail-footnote">
-        <span className="rail-footnote-mark" aria-hidden="true" />
-        <span><strong>本地环境</strong><small>元数据引擎已就绪</small></span>
-      </div>
+      <button type="button" className="rail-footnote" onClick={() => navigateTo('/settings')}>
+        <DatabaseOutlined />
+        <span><strong>Tushare Pro</strong><small>数据源配置</small></span><SettingOutlined />
+      </button>
     </>
   )
 
@@ -151,6 +156,7 @@ export function AppShell() {
             </nav>
           </div>
           <div className="header-tools">
+            <SessionDate />
             <Button
               className="command-trigger"
               icon={<SearchOutlined />}
@@ -205,6 +211,17 @@ export function AppShell() {
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </Layout>
   )
+}
+
+function SessionDate() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return <time className="session-date"><CalendarOutlined />{now.toLocaleDateString('zh-CN', {
+    timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'short',
+  })}</time>
 }
 
 function routeContextFor(pathname: string): string[] {

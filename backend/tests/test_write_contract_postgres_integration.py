@@ -61,7 +61,7 @@ async def test_database_write_mode_contract_contains_only_upsert_or_none() -> No
 @pytest.mark.asyncio
 async def test_execution_repository_persists_exact_write_counts() -> None:
     repository = ExecutionRepository(AsyncSessionFactory)
-    execution = await repository.enqueue(
+    execution = repository.build_execution(
         api_name="daily",
         task_key=uuid4().hex + uuid4().hex,
         params={"trade_date": "20261014"},
@@ -70,6 +70,12 @@ async def test_execution_repository_persists_exact_write_counts() -> None:
         target_schema="tushare",
         target_table="daily",
     )
+    # Completion is valid only after a worker has claimed the job. Keep this
+    # fixture off the live queue so a polling worker cannot consume it.
+    execution.status = "RUNNING"
+    execution.started_at = execution.queued_at
+    async with AsyncSessionFactory() as session, session.begin():
+        session.add(execution)
     try:
         await repository.mark_success(
             execution.id,
@@ -82,6 +88,7 @@ async def test_execution_repository_persists_exact_write_counts() -> None:
         )
         record = await repository.get(execution.id)
         assert record is not None
+        assert record.status == "SUCCESS"
         assert record.rows_inserted == 2
         assert record.rows_updated == 3
     finally:

@@ -3,11 +3,12 @@ import type { MetadataFormSchema } from '../../services/metadataFormSchema'
 import { MetadataParameterInput } from '../MetadataParameterInput'
 
 interface Props {
+  codesLoading: boolean
   schema: MetadataFormSchema
   stockOptions: Array<{ label: string; value: string }>
 }
 
-export function ApiParameterForm({ schema, stockOptions }: Props) {
+export function ApiParameterForm({ schema, stockOptions, codesLoading }: Props) {
   return (
     <div className="parameter-grid">
       {schema.parameters.map((parameter) => (
@@ -21,6 +22,7 @@ export function ApiParameterForm({ schema, stockOptions }: Props) {
           <MetadataParameterInput
             inputKind={parameter.inputKind}
             enumValues={parameter.enumValues}
+            codesLoading={codesLoading}
             stockOptions={stockOptions}
             multiple={parameter.multiple}
             allowAll={parameter.allowAll}

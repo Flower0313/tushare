@@ -44,7 +44,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           controlHeight: 36,
           controlHeightSM: 28,
           controlHeightLG: 44,
-          // Filled controls use the calmer emerald; text/links use the brighter accent.
+          // Filled controls use the calmer indigo; text/links use the brighter accent.
           colorPrimary: palette.solid,
           colorPrimaryHover: palette.solidHover,
           colorPrimaryActive: palette.solidHover,
@@ -63,13 +63,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           colorBgElevated: palette.elevated,
           colorFillAlter: palette.subtle,
           colorFillSecondary: palette.subtle,
-          colorSuccess: effectiveTheme === 'dark' ? palette.accent : palette.solid,
+          colorSuccess: effectiveTheme === 'dark' ? '#4cdeb7' : '#06785b',
           colorWarning: palette.warning,
           colorError: palette.error,
           colorInfo: palette.info,
           controlItemBgActive: palette.active,
           controlItemBgActiveHover: palette.active,
-          controlOutline: 'rgba(74, 152, 97, 0.25)',
+          controlOutline: 'rgba(62, 89, 240, 0.25)',
           controlOutlineWidth: 2,
           fontFamily: 'var(--font-body)',
           fontFamilyCode: 'var(--font-mono)',
@@ -84,7 +84,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
             bodyBg: palette.paper,
             headerBg: palette.raised,
             siderBg: palette.raised,
-            headerHeight: 52,
+            headerHeight: 64,
             headerPadding: 0,
           },
           Button: {
@@ -126,12 +126,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           Modal: { borderRadiusLG: 12, titleFontSize: 16 },
           Drawer: { colorBgElevated: palette.elevated, footerPaddingBlock: 12, footerPaddingInline: 20 },
           Tabs: { itemSelectedColor: palette.ink, inkBarColor: palette.solid, horizontalItemGutter: 24, horizontalItemPadding: '10px 0' },
-          Tooltip: { colorBgSpotlight: effectiveTheme === 'dark' ? '#262f28' : '#151a16', colorTextLightSolid: '#f2f5f3' },
+          Tooltip: { colorBgSpotlight: effectiveTheme === 'dark' ? '#262f28' : '#111a30', colorTextLightSolid: '#f0f3fb' },
           Skeleton: { gradientFromColor: palette.subtle, gradientToColor: palette.muted },
           Segmented: { itemSelectedBg: palette.raised, trackBg: palette.subtle },
           Descriptions: { labelBg: palette.subtle },
           Pagination: { itemActiveBg: palette.active },
-          Input: { activeShadow: '0 0 0 2px rgba(74, 152, 97, 0.25)', hoverBorderColor: palette.borderStrong },
+          Input: { activeShadow: '0 0 0 2px rgba(62, 89, 240, 0.25)', hoverBorderColor: palette.borderStrong },
         },
       }}
     >{children}</ConfigProvider>

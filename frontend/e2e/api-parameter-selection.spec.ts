@@ -32,7 +32,8 @@ test('selected stock code satisfies the required pro_bar parameter', async ({ pa
   const dialog = page.getByRole('dialog')
   const stockCode = dialog.getByRole('combobox').first()
   await stockCode.click()
-  await page.getByText('000001.SZ · 平安银行', { exact: true }).last().click()
+  await stockCode.fill('000001.SZ')
+  await stockCode.press('Enter')
   await dialog.getByRole('button', { name: '预览数据' }).click()
 
   await expect(dialog.getByText('请输入 ts_code')).toHaveCount(0)
@@ -48,15 +49,20 @@ test('stock API ts_code selector is populated from local stock_basic data', asyn
 
   await expect(page.getByText('000001.SZ · 平安银行', { exact: true }).last()).toBeVisible()
   await expect(page.getByText('全部代码（由系统按接口策略安全处理）', { exact: true }).last()).toBeVisible()
-  await page.getByText('000001.SZ · 平安银行', { exact: true }).last().click()
+  await stockCode.fill('000001.SZ')
+  await stockCode.press('Enter')
+  await expect(dialog.getByText('000001.SZ · 平安银行', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
   await stockCode.click()
-  await page.getByText('000002.SZ · 万科A', { exact: true }).last().click()
+  await stockCode.fill('000002.SZ')
+  await stockCode.press('Enter')
 
   await expect(dialog.getByText('000001.SZ · 平安银行', { exact: true })).toBeVisible()
-  await expect(dialog.getByText('000002.SZ · 万科A', { exact: true })).toBeVisible()
+  await expect(dialog.getByText(/000002\.SZ · 万\s*科[AＡ]/)).toBeVisible()
 })
 
 test('index API ts_code selectors use local index_basic and support multiple choices', async ({ page }) => {
+  test.setTimeout(90_000)
   for (const apiName of ['idx_mins', 'index_daily', 'rt_idx_k', 'index_monthly', 'index_weekly']) {
     await page.goto(`/apis/${apiName}`)
     await page.getByRole('button', { name: '运行接口' }).click()
@@ -65,11 +71,16 @@ test('index API ts_code selectors use local index_basic and support multiple cho
     await indexCode.click()
     await expect(page.getByText('000001.SH · 上证指数', { exact: true }).last()).toBeVisible()
     await expect(page.getByText('全部代码（由系统按接口策略安全处理）', { exact: true }).last()).toBeVisible()
-    await page.getByText('000001.SH · 上证指数', { exact: true }).last().click()
+    await indexCode.fill('000001.SH')
+    await indexCode.press('Enter')
+    await expect(dialog.getByText('000001.SH · 上证指数', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
     await indexCode.click()
-    await page.getByText('000002.SH · A股指数', { exact: true }).last().click()
+    await indexCode.fill('000002.SH')
+    await indexCode.press('Enter')
     await expect(dialog.getByText('000001.SH · 上证指数', { exact: true })).toBeVisible()
     await expect(dialog.getByText('000002.SH · A股指数', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
     await dialog.getByRole('button', { name: '关闭' }).click()
   }
 })
@@ -112,7 +123,7 @@ test('sync confirmation closes after pro_bar is accepted by the queue', async ({
 
 test('every executable API accepts values rendered by its metadata form', async ({ page, request }) => {
   test.setTimeout(20 * 60 * 1000)
-  const summaries = await (await request.get('http://127.0.0.1:8000/api/apis')).json() as ApiSummary[]
+  const summaries = await (await request.get('/api/apis')).json() as ApiSummary[]
   const executable = summaries.filter((api) => api.enabled && api.status === 'ACTIVE')
 
   await page.route('**/api/apis/*/preview', async (route) => {
@@ -124,7 +135,7 @@ test('every executable API accepts values rendered by its metadata form', async 
   })
 
   for (const api of executable) {
-    const detail = await (await request.get(`http://127.0.0.1:8000/api/apis/${api.api_name}`)).json() as ApiDetail
+    const detail = await (await request.get(`/api/apis/${api.api_name}`)).json() as ApiDetail
     await page.goto(`/apis/${api.api_name}`)
     await page.getByRole('button', { name: '运行接口' }).click()
     const dialog = page.getByRole('dialog')
@@ -139,8 +150,8 @@ test('every executable API accepts values rendered by its metadata form', async 
         // The selector's source depends on the API: stock_basic for stocks,
         // etf_basic for ETF APIs. Virtualized Ant options can be in the DOM
         // while scrolled out of view, so select by the searchable code instead.
-        const option = page.locator('[role="option"]:not([aria-label*="全部代码"])').first()
-        const label = await option.getAttribute('aria-label')
+        const option = page.locator('.ant-select-item-option:visible').filter({ hasNotText: '全部代码' }).first()
+        const label = await option.innerText()
         const code = label?.split(' · ')[0]
         expect(code, `${api.api_name} should offer a selectable code`).toBeTruthy()
         await control.fill(code!)

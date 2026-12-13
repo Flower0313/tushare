@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import math
 import random
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -13,6 +14,7 @@ from app.core.exceptions import (
     TushareConnectionError,
     TushareDNSError,
     TushareRateLimitError,
+    TushareResponseError,
     TushareTimeoutError,
 )
 from app.schemas.tushare import TushareQueryResult
@@ -40,6 +42,20 @@ def is_retryable(error: Exception) -> bool:
         error,
         (TushareTimeoutError, TushareConnectionError, TushareRateLimitError),
     )
+
+
+def _index_factors(rows: list[dict[str, JsonValue]]) -> dict[tuple[str, str], float]:
+    factors: dict[tuple[str, str], float] = {}
+    for row in rows:
+        key = (str(row.get("ts_code")), str(row.get("trade_date")))
+        try:
+            value = float(str(row.get("adj_factor")))
+        except ValueError as exc:
+            raise TushareResponseError("复权因子无效，已停止计算") from exc
+        if not math.isfinite(value) or value <= 0 or key in factors or "None" in key:
+            raise TushareResponseError("复权因子无效或重复，已停止计算")
+        factors[key] = value
+    return factors
 
 
 class TushareRequestExecutor:
@@ -71,7 +87,7 @@ class TushareRequestExecutor:
         params: dict[str, JsonValue] | None = None,
         before_attempt: Callable[[], Awaitable[None]] | None = None,
     ) -> ExecutedQuery:
-        request_params = params or prepared.params
+        request_params = params if params is not None else prepared.params
         strategy = dict(prepared.metadata.fetch_strategy or {})
         if strategy.get("handler") == "a_share_pro_bar":
             return await self._execute_a_share_pro_bar(
@@ -176,10 +192,12 @@ class TushareRequestExecutor:
             "daily", query_params, base_fields, prepared, before_attempt
         )
         rows = self._transformer.transform(daily)
+        if prepared.metadata.row_limit and len(rows) >= prepared.metadata.row_limit:
+            raise TushareResponseError("日线达到单次行数上限，请缩短查询区间")
         adjustment = str(params.get("adj", "")).lower()
         attempts = daily_attempts
         last_retry_error_type = daily_retry_error
-        if adjustment in {"qfq", "hfq"} or "adj_factor" in requested:
+        if rows and (adjustment in {"qfq", "hfq"} or "adj_factor" in requested):
             factor_result, factor_attempts, factor_retry_error = await self._query_with_retry(
                 "adj_factor",
                 query_params,
@@ -190,11 +208,7 @@ class TushareRequestExecutor:
             attempts = max(attempts, factor_attempts)
             last_retry_error_type = factor_retry_error or last_retry_error_type
             factor_rows = self._transformer.transform(factor_result)
-            factors = {
-                (str(row["ts_code"]), str(row["trade_date"])): float(row["adj_factor"])
-                for row in factor_rows
-                if row.get("adj_factor") is not None
-            }
+            factors = _index_factors(factor_rows)
             latest_factors: dict[str, tuple[str, float]] = {}
             for (code, trade_date), factor in factors.items():
                 current = latest_factors.get(code)
@@ -205,9 +219,12 @@ class TushareRequestExecutor:
                 code = str(row.get("ts_code"))
                 factor = factors.get((code, str(row.get("trade_date"))))
                 if factor is None:
-                    continue
+                    raise TushareResponseError(
+                        "日线缺少对应复权因子，已停止计算",
+                        details={"ts_code": code, "trade_date": row.get("trade_date")},
+                    )
                 row["adj_factor"] = factor
-                latest_factor = latest_factors.get(code, ("", 1.0))[1]
+                latest_factor = latest_factors[code][1]
                 multiplier = factor / latest_factor if adjustment == "qfq" else factor
                 if adjustment in {"qfq", "hfq"}:
                     for field in price_fields:

@@ -23,32 +23,30 @@ class PostgresTradeDateSource:
 
     async def load(self, start: date, end: date) -> list[date]:
         statement = text(
-            "SELECT cal_date FROM tushare.trade_cal "
-            "WHERE is_open::text = '1' AND cal_date BETWEEN :start AND :end "
+            "SELECT cal_date, is_open::text FROM tushare.trade_cal "
+            "WHERE exchange = 'SSE' AND cal_date BETWEEN :start AND :end "
             "ORDER BY cal_date"
         )
         try:
             async with self._engine.connect() as connection:
-                values = (
-                    (
-                        await connection.execute(
-                            statement,
-                            {
-                                "start": start.strftime("%Y%m%d"),
-                                "end": end.strftime("%Y%m%d"),
-                            },
-                        )
-                    )
-                    .scalars()
-                    .all()
+                result = await connection.execute(
+                    statement,
+                    {"start": start.strftime("%Y%m%d"), "end": end.strftime("%Y%m%d")},
                 )
+                values = result.all()
         except SQLAlchemyError:
             logger.warning("trade_cal unavailable; falling back to calendar days")
             return []
-        dates = []
-        for value in values:
+        # A partially populated calendar must not silently shorten a backfill.
+        dates = set()
+        covered = set()
+        for value, is_open in values:
             try:
-                dates.append(date.fromisoformat(f"{value[:4]}-{value[4:6]}-{value[6:8]}"))
+                day = date.fromisoformat(value)
             except (TypeError, ValueError):
                 continue
-        return dates
+            if start <= day <= end and is_open in {"1", "0"}:
+                covered.add(day)
+                if is_open == "1":
+                    dates.add(day)
+        return sorted(dates) if len(covered) == (end - start).days + 1 else []

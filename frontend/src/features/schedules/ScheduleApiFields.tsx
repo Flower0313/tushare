@@ -10,7 +10,10 @@ export function ScheduleApiFields({ center }: { center: ScheduleCenterController
   const schema = center.metadata ? buildMetadataFormSchema(center.metadata) : null
   return <>
     <Form.Item name="api_name" label="接口" rules={[{ required: true }]}>
-      <Select showSearch optionFilterProp="label" options={center.apis.filter((api) => ['VERIFIED', 'PRODUCTION'].includes(api.maturity)).map((api) => ({ value: api.api_name, label: `${api.api_title} · ${api.api_name}` }))} onChange={(value) => void center.selectApi(value)} />
+      <Select showSearch optionFilterProp="label" filterSort={(left, right, { searchValue }) => {
+        const rank = (key: string) => key === searchValue ? 0 : key.startsWith(searchValue) ? 1 : 2
+        return rank(left.value) - rank(right.value)
+      }} options={center.apis.filter((api) => ['VERIFIED', 'PRODUCTION'].includes(api.maturity)).map((api) => ({ value: api.api_name, label: `${api.api_title} · ${api.api_name}` }))} onChange={(value) => void center.selectApi(value)} />
     </Form.Item>
     {center.metadata?.maturity === 'VERIFIED' && <Alert type="warning" showIcon message="该接口已完成元数据验证，但尚未完成完整生产验收。" />}
     {!center.metadata && center.metadataLoading && <Skeleton active paragraph={{ rows: 5 }} />}

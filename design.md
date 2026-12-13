@@ -5,16 +5,14 @@
 - Audience: data engineers, quantitative developers, and platform operators.
 - Primary jobs: browse API metadata, configure collection requests, submit background sync jobs, and inspect execution history.
 - Voice: technical, restrained, precise, and operational.
-- Visual genre: modern-minimal data platform.
-- Macrostructure: Resource Index + Reference Canvas — a searchable catalog leads into a focused API specification surface.
-- Navigation: N3 side rail on desktop, drawer navigation on compact screens.
-- Theme: Neutral Graphite — warm-neutral surfaces, graphite text, and one restrained green interaction accent.
-- Theme modes: Light, Dark, and System share semantic tokens; dark surfaces stay green-tinted graphite rather than pure black or neon.
-- Enrichment: none. The product UI itself carries the visual identity.
+- Navigation stays in a midnight-blue rail on desktop and a drawer on compact screens. The top bar carries route context, the Shanghai date, command search and theme preferences.
+- The overview pairs a decorative signal mesh with real schedule counts. The mesh has no numeric meaning. Keep it out of the accessibility tree.
+- The overview and catalog share direct entry points to daily prices, adjusted prices, daily fundamentals and income statements. All other registered APIs stay searchable.
+- Light, Dark and System share semantic tokens. Controls, tables and the analytical workspaces use the same theme.
 
 ## Composition
 
-The desktop layout uses a compact 220px side rail and a flexible content canvas. The 52px header carries location and global tools without behaving like enterprise navigation. API discovery is a dedicated, searchable resource index; selecting an API opens a full-width reference canvas instead of preserving a permanent second sidebar. Detail sections use rules, spacing, and typography rather than stacked cards.
+Desktop uses a 212px rail, a 64px header and a fluid workspace. The overview places data access next to service health, followed by failures and calendar coverage. Metric links lead to the relevant queues. Primary actions stay above the fold. The searchable API index opens into a dedicated detail page with an execution dialog.
 
 At widths below 960px, the rail becomes a drawer. Panels stack into a single column, controls expand to the available width, and tables remain horizontally scrollable rather than compressing data into unreadable cells.
 
@@ -33,20 +31,18 @@ Source of truth: `--font-display`, `--font-body`, `--font-mono` in `frontend/tok
 
 ## Color
 
-All implementation colors are semantic OKLCH tokens in `frontend/tokens.css`.
+Use the semantic tokens in `frontend/tokens.css` and keep the Ant Design palette in sync. Shell styling and the collection console live in `frontend/src/styles/platform.css`.
 
-- Paper layers create hierarchy through small lightness changes, not shadows.
-- Graphite provides the primary dark surface and strongest text.
-- Low-saturation green is reserved for primary actions, active navigation, success, links, and focus.
-- Success, warning, and error colors communicate state only.
-- Borders are quiet but persistent so tables and forms remain legible.
+- Midnight #0c142c anchors navigation. The light canvas uses #f3f5fb and white. Dark mode pairs #090f20 with #111a30.
+- Indigo #354fe2 identifies primary actions. The spectrum graphic stays within the overview banner.
+- Green indicates success. Warm red and amber indicate errors and warnings. Status text accompanies every indicator.
 
 ## Spacing and shape
 
 - Base spacing unit: 4px.
 - Common control spacing: 8px, 12px, 16px, 24px, 32px.
 - Controls are 36px tall (`--control-height: 2.25rem`); touch-first primary actions target 44px on compact screens.
-- Controls use 8px radius; larger panels use 12px radius.
+- Controls use 8px radius; larger panels use 12–16px radius.
 - Surfaces are separated primarily by rules and spacing. Nested cards are avoided.
 
 ## Motion
@@ -66,7 +62,7 @@ All implementation colors are semantic OKLCH tokens in `frontend/tokens.css`.
 
 - One primary action per local context.
 - Sync actions expose loading and disable repeated submission.
-- Destructive or risky modes are explicitly labelled; APPEND warns that it is not idempotent.
+- Sync uses UPSERT. Explain the effective unique keys and alert users when a different adjustment mode will overwrite prices.
 - Keyboard focus uses a visible two-layer ring.
 - Empty, loading, error, disabled, hover, active, and selected states must remain distinguishable.
 - Data tables do not animate rows; operational data should remain spatially stable.
@@ -97,14 +93,14 @@ Canonical implementation: `frontend/tokens.css`.
 ```json
 {
   "color": {
-    "paper": { "$type": "color", "$value": "oklch(0.995 0 0)" },
-    "ink": { "$type": "color", "$value": "oklch(0.205 0.008 150)" },
-    "accent": { "$type": "color", "$value": "oklch(0.49 0.12 151)" }
+    "paper": { "$type": "color", "$value": "#f3f5fb" },
+    "ink": { "$type": "color", "$value": "#11192f" },
+    "accent": { "$type": "color", "$value": "#354fe2" }
   },
   "dimension": {
     "space-4": { "$type": "dimension", "$value": "16px" },
     "control-height": { "$type": "dimension", "$value": "36px" },
-    "rail-width": { "$type": "dimension", "$value": "220px" }
+    "rail-width": { "$type": "dimension", "$value": "212px" }
   }
 }
 ```

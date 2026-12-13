@@ -6,6 +6,7 @@ type ParameterValue = string | string[] | number | boolean | Dayjs | null
 interface Props {
   inputKind: string
   enumValues: Array<string | number | boolean>
+  codesLoading?: boolean
   stockOptions?: Array<{ label: string; value: string }>
   multiple?: boolean
   allowAll?: boolean
@@ -17,6 +18,7 @@ interface Props {
 export function MetadataParameterInput({
   inputKind,
   enumValues,
+  codesLoading,
   stockOptions = [],
   multiple = false,
   allowAll = false,
@@ -37,7 +39,7 @@ export function MetadataParameterInput({
     return <BooleanParameter id={id} value={value} onChange={onChange} />
   }
   if (inputKind === 'stock_code_select') {
-    return <StockCodeParameter id={id} value={value} onChange={onChange} stockOptions={stockOptions} multiple={multiple} allowAll={allowAll} />
+    return <StockCodeParameter codesLoading={codesLoading} id={id} value={value} onChange={onChange} stockOptions={stockOptions} multiple={multiple} allowAll={allowAll} />
   }
   if (enumValues.length) {
     return <EnumParameter id={id} value={value} onChange={onChange} enumValues={enumValues} />
@@ -63,7 +65,7 @@ function BooleanParameter({ id, value, onChange }: ControlProps) {
   return <Select id={id} value={typeof value === 'boolean' ? value : undefined} onChange={(next) => onChange?.(next)} allowClear options={[{ label: '是', value: true }, { label: '否', value: false }]} />
 }
 
-function StockCodeParameter({ id, value, onChange, stockOptions = [], multiple = false, allowAll = false }: ControlProps & Pick<Props, 'stockOptions' | 'multiple' | 'allowAll'>) {
+function StockCodeParameter({ id, value, onChange, codesLoading, stockOptions = [], multiple = false, allowAll = false }: ControlProps & Pick<Props, 'codesLoading' | 'stockOptions' | 'multiple' | 'allowAll'>) {
   const options = allowAll
     ? [{ label: '全部代码（由系统按接口策略安全处理）', value: '__ALL__' }, ...stockOptions]
     : stockOptions
@@ -73,13 +75,20 @@ function StockCodeParameter({ id, value, onChange, stockOptions = [], multiple =
   return <Select
     id={id}
     value={selected}
-    onChange={(next) => onChange?.(next)}
+    loading={codesLoading}
+    disabled={codesLoading}
+    onChange={(next) => {
+      if (Array.isArray(next) && next.includes('__ALL__')) {
+        onChange?.(next.at(-1) === '__ALL__' ? ['__ALL__'] : next.filter(code => code !== '__ALL__'))
+      } else onChange?.(next)
+    }}
     showSearch
     allowClear
-    mode={multiple ? 'multiple' : undefined}
-    maxTagCount="responsive"
+    mode={multiple ? (stockOptions.length ? 'multiple' : 'tags') : undefined}
+    maxTagCount={2}
+    listItemHeight={32}
     optionFilterProp="label"
-    placeholder={multiple ? '选择多个代码，或选择全部代码' : '选择代码'}
+    placeholder={multiple ? (stockOptions.length ? '选择多个代码，或选择全部代码' : '输入代码后回车，如 000001.SZ') : '选择代码'}
     options={options}
   />
 }

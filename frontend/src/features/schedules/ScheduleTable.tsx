@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined, HistoryOutlined, MoreOutlined, PauseCircleOutlined, PlayCircleOutlined, PlusOutlined } from '@ant-design/icons'
+import { DeleteOutlined, EditOutlined, HistoryOutlined, MoreOutlined, PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons'
 import { Button, Dropdown, Grid, Popconfirm, Table, Tabs, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { dynamicParameterLabel, progressLabel, sourceLabel } from '../../locales/zh-CN'
@@ -66,7 +66,7 @@ export function ScheduleTable({ center }: { center: ScheduleCenterController }) 
     { title: '排队时间', dataIndex: 'queued_at', render: formatDateTime },
   ]
   return <Tabs items={[
-    { key: 'schedules', label: `定时任务 ${center.items.length}`, children: <Table className="schedule-table" rowKey="id" loading={center.loading} columns={scheduleColumns} dataSource={center.items} tableLayout="fixed" scroll={{ x: 960 }} locale={{ emptyText: <EmptyState title="还没有定时任务" description="新建任务后，可按交易日或 Cron 规则自动同步数据。" action={<Button type="primary" icon={<PlusOutlined />} onClick={center.openCreate}>新建任务</Button>} /> }} /> },
+    { key: 'schedules', label: `定时任务 ${center.items.length}`, children: <Table className="schedule-table" rowKey="id" loading={center.loading} columns={scheduleColumns} dataSource={center.items} tableLayout="fixed" scroll={{ x: 960 }} locale={{ emptyText: <EmptyState title="还没有定时任务" description="新建任务后，可按交易日或 Cron 规则自动同步数据。" /> }} /> },
     { key: 'running', label: '运行中', children: <Table rowKey="execution_id" columns={executionColumns} dataSource={center.executions.filter((item) => ['PENDING', 'RUNNING'].includes(item.status))} scroll={{ x: 900 }} locale={{ emptyText: <EmptyState title="当前没有运行中的任务" description="提交同步后会在这里实时显示进度。" /> }} /> },
     { key: 'recent', label: '最近执行', children: <Table rowKey="execution_id" columns={executionColumns} dataSource={center.executions} scroll={{ x: 900 }} locale={{ emptyText: <EmptyState title="还没有执行记录" description="任务触发或手动执行后会出现在这里。" /> }} /> },
   ]} />

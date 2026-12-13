@@ -1,4 +1,4 @@
-import { Table, Tag, Typography } from 'antd'
+import { Alert, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { PreviewResponse, PreviewValue } from '../../types/metadata'
 import { formatNumber } from '../../utils/formatters'
@@ -19,6 +19,7 @@ export function ApiPreviewTable({ result }: { result: PreviewResponse }) {
         {result.empty_result_reason && <Tag>结果为空</Tag>}
       </div>
     </div>
+    {result.warnings?.map(warning => <Alert key={warning.code + warning.message} type="info" showIcon title={warning.message} />)}
     <Table<PreviewRow> rowKey={(_, index) => String(index)} columns={columns} dataSource={result.rows} pagination={{ pageSize: 20, showSizeChanger: false }} size="small" scroll={{ x: 'max-content', y: 440 }} />
   </div>
 }

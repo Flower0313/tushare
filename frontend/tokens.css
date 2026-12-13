@@ -3,45 +3,45 @@
 
   /* Surface ramp — canvas sits below cards, cards sit below overlays.
      Light mode separates by tint, dark mode separates by lightness. */
-  --color-paper: #f6f8f7;
+  --color-paper: #f3f5fb;
   --color-paper-raised: #ffffff;
-  --color-paper-subtle: #f2f5f3;
-  --color-paper-muted: #e9eee9;
+  --color-paper-subtle: #f0f3fb;
+  --color-paper-muted: #e5eaf6;
   --color-paper-overlay: #ffffff;
 
   --color-bg-primary: var(--color-paper);
   --color-bg-secondary: var(--color-paper-subtle);
   --color-bg-muted: var(--color-paper-muted);
-  --color-bg-hover: #eef2ef;
+  --color-bg-hover: #e9edfc;
   --color-surface-primary: var(--color-paper-raised);
   --color-surface-secondary: var(--color-paper-subtle);
 
-  --color-ink: #101512;
-  --color-ink-soft: #39413b;
+  --color-ink: #11192f;
+  --color-ink-soft: #384565;
   /* Muted text must clear 4.5:1 on the subtlest surface (--color-paper-subtle). */
-  --color-ink-muted: #626d63;
+  --color-ink-muted: #596781;
 
   /* Hairlines instead of solid rules: they read as edges, not fences. */
-  --color-rule: rgba(15, 23, 20, 0.08);
-  --color-rule-strong: rgba(15, 23, 20, 0.14);
-  --color-rule-subtle: rgba(15, 23, 20, 0.05);
+  --color-rule: rgba(25, 44, 95, 0.08);
+  --color-rule-strong: rgba(25, 44, 95, 0.14);
+  --color-rule-subtle: rgba(25, 44, 95, 0.05);
 
-  /* Emerald accent: one interactive hue, two intensities.
+  /* Indigo accent: one interactive hue, two intensities.
      `accent` is for text/icons/focus, `accent-solid` is only for filled controls. */
-  --color-accent: #157a4a;
-  --color-accent-hover: #0f6440;
-  --color-accent-solid: #157a4a;
-  --color-accent-solid-hover: #0f6440;
-  --color-accent-soft: #e7f4ec;
+  --color-accent: #354fe2;
+  --color-accent-hover: #2238b4;
+  --color-accent-solid: #354fe2;
+  --color-accent-solid-hover: #2238b4;
+  --color-accent-soft: #e8edff;
   --color-accent-ink: #ffffff;
-  --color-focus: rgba(74, 152, 97, 0.55);
+  --color-focus: rgba(62, 89, 240, 0.55);
 
-  --color-graphite: #101512;
+  --color-graphite: #11192f;
   --color-graphite-raised: #1b221d;
   --color-graphite-ink: #eef1ef;
 
-  --color-success: #157a4a;
-  --color-success-soft: #e7f4ec;
+  --color-success: #06785b;
+  --color-success-soft: #ddf8f1;
   --color-warning: #8a5a12;
   --color-warning-soft: #fbf1dd;
   --color-error: #b02a24;
@@ -79,16 +79,16 @@
 
   --control-height: 2.25rem;
   --control-height-sm: 1.875rem;
-  --rail-width: 13.75rem;
-  --header-height: 3.25rem;
+  --rail-width: 13.25rem;
+  --header-height: 4rem;
   --content-max: 84rem;
 
   /* Depth: an offset + soft blur in light, a top highlight in dark. */
-  --shadow-card: 0 1px 2px rgba(15, 23, 20, 0.04), 0 1px 1px rgba(15, 23, 20, 0.02);
-  --shadow-card-hover: 0 2px 6px rgba(15, 23, 20, 0.07), 0 1px 2px rgba(15, 23, 20, 0.04);
-  --shadow-float: 0 18px 48px rgba(15, 23, 20, 0.16), 0 2px 8px rgba(15, 23, 20, 0.06);
+  --shadow-card: 0 1px 2px rgba(25, 44, 95, 0.04), 0 1px 1px rgba(25, 44, 95, 0.02);
+  --shadow-card-hover: 0 2px 6px rgba(25, 44, 95, 0.07), 0 1px 2px rgba(25, 44, 95, 0.04);
+  --shadow-float: 0 18px 48px rgba(25, 44, 95, 0.16), 0 2px 8px rgba(25, 44, 95, 0.06);
   --shadow-hairline-top: inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  --shadow-focus: 0 0 0 2px rgba(74, 152, 97, 0.25);
+  --shadow-focus: 0 0 0 2px rgba(62, 89, 240, 0.25);
 
   --duration-press: 120ms;
   --duration-state: 160ms;
@@ -124,36 +124,36 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --color-paper: #0c100d;
-  --color-paper-raised: #151a16;
-  --color-paper-subtle: #111511;
-  --color-paper-muted: #1f2620;
-  --color-paper-overlay: #1c221d;
+  --color-paper: #090f20;
+  --color-paper-raised: #111a30;
+  --color-paper-subtle: #0e162b;
+  --color-paper-muted: #202b48;
+  --color-paper-overlay: #192440;
 
-  --color-bg-hover: #1b211c;
+  --color-bg-hover: #1d2944;
 
-  --color-ink: #ecf0ed;
-  --color-ink-soft: #b7c0ba;
-  --color-ink-muted: #8a938c;
+  --color-ink: #eff4ff;
+  --color-ink-soft: #c2cee9;
+  --color-ink-muted: #9daed1;
 
   --color-rule: rgba(255, 255, 255, 0.08);
   --color-rule-strong: rgba(255, 255, 255, 0.14);
   --color-rule-subtle: rgba(255, 255, 255, 0.05);
 
-  /* Text/state green stays legible; the filled button drops to a calmer emerald. */
-  --color-accent: #5cc088;
-  --color-accent-hover: #74d29c;
-  --color-accent-solid: #2f855a;
-  --color-accent-solid-hover: #36946a;
-  --color-accent-soft: #172a1f;
+  /* Link color stays legible; the filled button drops to a calmer indigo. */
+  --color-accent: #9fb6ff;
+  --color-accent-hover: #bbcaff;
+  --color-accent-solid: #435be1;
+  --color-accent-solid-hover: #354bc4;
+  --color-accent-soft: #1c305d;
   --color-accent-ink: #ffffff;
-  --color-focus: rgba(92, 192, 136, 0.55);
+  --color-focus: rgba(136, 173, 255, 0.55);
 
   --color-graphite: #0a0d0b;
   --color-graphite-raised: #161b17;
   --color-graphite-ink: #e6eae7;
 
-  --color-success: #5cc088;
+  --color-success: #4cdeb7;
   --color-success-soft: #16281d;
   --color-warning: #e0a44c;
   --color-warning-soft: #2a2114;
@@ -167,5 +167,5 @@
   --shadow-card-hover: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 12px rgba(0, 0, 0, 0.45);
   --shadow-float: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
   --shadow-hairline-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --shadow-focus: 0 0 0 2px rgba(92, 192, 136, 0.28);
+  --shadow-focus: 0 0 0 2px rgba(136, 173, 255, 0.28);
 }

@@ -27,6 +27,7 @@ export function ApiPreviewModal({ open, metadata, onClose, onManageUniqueKeys }:
   const [errorDetails, setErrorDetails] = useState<string | null>(null)
   const [result, setResult] = useState<PreviewResponse | null>(null)
   const [syncResult, setSyncResult] = useState<ExecutionRecord | null>(null)
+  const [codesLoading, setCodesLoading] = useState(true)
   const [stockOptions, setStockOptions] = useState<Array<{ label: string; value: string }>>([])
   const schema = useMemo(() => buildMetadataFormSchema(metadata), [metadata])
   const hasEffectiveKeys = metadata.effective_unique_keys.length > 0
@@ -41,11 +42,13 @@ export function ApiPreviewModal({ open, metadata, onClose, onManageUniqueKeys }:
     setSyncResult(null)
     setStockOptions([])
     const codeParameter = schema.parameters.find((parameter) => parameter.inputKind === 'stock_code_select')
+    setCodesLoading(Boolean(codeParameter))
     if (codeParameter) {
       const controller = new AbortController()
       void listCodeOptions(codeParameter.codeSource, codeParameter.codeLabelFields, controller.signal)
         .then((options) => { if (!controller.signal.aborted) setStockOptions(options) })
         .catch(() => { if (!controller.signal.aborted) setStockOptions([]) })
+        .finally(() => { if (!controller.signal.aborted) setCodesLoading(false) })
       return () => controller.abort()
     }
   }, [form, metadata.effective_unique_keys, open, schema])
@@ -123,15 +126,17 @@ export function ApiPreviewModal({ open, metadata, onClose, onManageUniqueKeys }:
     footer={null}
     destroyOnHidden
   >
-    <Form<PreviewFormValues> form={form} layout="vertical" onFinish={handlePreview} className="preview-form">
-      <ApiParameterForm schema={schema} stockOptions={stockOptions} />
+    <Form<PreviewFormValues> form={form} layout="vertical" onFinish={handlePreview} className="preview-form"
+      onValuesChange={() => { setResult(null); setError(null) }}>
+      {metadata.api_name === 'pro_bar' && <Alert showIcon type="info" title="A 股日线 · 复权方式 adj 留空为不复权，qfq 为前复权，hfq 为后复权。同一股票和交易日再次同步会覆盖已选字段。" />}
+      <ApiParameterForm codesLoading={codesLoading} schema={schema} stockOptions={stockOptions} />
       <ApiFieldsSelector form={form} schema={schema} requiredFields={metadata.effective_unique_keys} />
       {hasEffectiveKeys && <Typography.Paragraph type="secondary">生效唯一键：{metadata.effective_unique_keys.join(' + ')}。重复同步会更新同一业务记录，且只更新本次实际返回的字段。{onManageUniqueKeys && <Button type="link" size="small" onClick={onManageUniqueKeys}>管理唯一键</Button>}</Typography.Paragraph>}
       {!hasEffectiveKeys && <Alert type="error" showIcon message="当前接口没有生效唯一键，不能写入数据库。" description={onManageUniqueKeys ? <Button type="link" size="small" onClick={onManageUniqueKeys}>配置唯一键</Button> : undefined} />}
       {error && <Alert className="execution-feedback" type="error" showIcon message="执行失败" description={<div><span>{error}</span>{errorDetails && <details className="technical-details"><summary>查看技术详情</summary><code>{errorDetails}</code></details>}</div>} />}
       {syncResult && <ApiExecutionSummary execution={syncResult} />}
       <div className="preview-submit">
-        <Typography.Text type="secondary">建议先预览，再使用元数据决定的幂等写入模式。</Typography.Text>
+        <Typography.Text type="secondary">预览不会写入数据库。</Typography.Text>
         <Space>
           <Button htmlType="submit" loading={previewing} disabled={syncing}>预览数据</Button>
           <Button type="primary" loading={syncing} disabled={previewing || !hasEffectiveKeys} onClick={handleSync}>同步到数据库</Button>
