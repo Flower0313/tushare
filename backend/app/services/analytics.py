@@ -36,6 +36,7 @@ from app.schemas.analytics import (
     SqlParameterDefinition,
 )
 from app.services.analytics_chart_config import (
+    apply_candlestick_history_cursor,
     chart_query,
     referenced_fields,
     validate_chart_config,
@@ -349,6 +350,9 @@ class AnalyticsService:
                     request.filters.append(item)
         if runtime:
             request.dataset_parameters = runtime.dataset_parameters
+            apply_candlestick_history_cursor(
+                config, request, runtime.before_time, runtime.limit_override
+            )
         dashboard = await self.get_dashboard(chart.dashboard_id)
         controls = [QueryControl.model_validate(item) for item in dashboard.query_controls or []]
         if controls:

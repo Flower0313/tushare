@@ -233,3 +233,32 @@ def test_sql_dataset_parameter_name_does_not_collide_with_outer_limit_bind() -> 
     compiled = statement.compile(dialect=postgresql.dialect())
     assert "000001.SZ" in compiled.params.values()
     assert 51 in compiled.params.values()
+
+
+def test_candlestick_cursor_before_handles_date_and_text_time_columns() -> None:
+    dataset, table = _source()
+    date_req = QueryRequest(
+        mode="table",
+        dimensions=["trade_date", "close"],
+        sort_by="trade_date",
+        sort_desc=True,
+        limit=200,
+        cursor_field="trade_date",
+        cursor_before="2025-06-03",
+    )
+    stmt, _, _ = QueryPlanner().plan(dataset, table, date_req)
+    compiled = stmt.compile(dialect=postgresql.dialect())
+    assert "replace(" in str(compiled)
+    assert "20250603" in compiled.params.values()
+    assert 201 in compiled.params.values()
+
+    # SQL dataset where trade_date is inferred as text rather than date
+    text_dataset = SimpleNamespace(
+        fields=[
+            {**item, "data_type": "text"} if item["source_name"] == "trade_date" else item
+            for item in dataset.fields
+        ]
+    )
+    text_stmt, _, _ = QueryPlanner().plan(text_dataset, table, date_req)
+    text_compiled = text_stmt.compile(dialect=postgresql.dialect())
+    assert "20250603" in text_compiled.params.values()

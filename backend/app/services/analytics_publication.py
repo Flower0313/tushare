@@ -38,7 +38,11 @@ from app.schemas.analytics import (
     SqlParameterDefinition,
 )
 from app.services.analytics import _chart_request
-from app.services.analytics_chart_config import chart_query, validate_chart_config
+from app.services.analytics_chart_config import (
+    apply_candlestick_history_cursor,
+    chart_query,
+    validate_chart_config,
+)
 from app.services.analytics_control_options import query_control_options
 from app.services.analytics_controls import (
     chart_control_inputs,
@@ -345,7 +349,12 @@ class DashboardPublicationService:
         )
 
     async def chart_data(
-        self, key: str, public_chart_id: str, values: dict[str, ControlValue]
+        self,
+        key: str,
+        public_chart_id: str,
+        values: dict[str, ControlValue],
+        before_time: str | None = None,
+        limit_override: int | None = None,
     ) -> ChartData:
         _, snapshot = await self.active_publication(key)
         chart = next((item for item in snapshot.charts if item.public_id == public_chart_id), None)
@@ -376,6 +385,7 @@ class DashboardPublicationService:
         request.filters.extend(filters)
         request.filter_groups.extend(groups)
         request.dataset_parameters = parameters
+        apply_candlestick_history_cursor(config, request, before_time, limit_override)
         data = await self._executor.execute(dataset, request)
         if config and config.chart_type == "pivot_table":
             data.pivot = await pivot_result(dataset, config, data, request, self._executor)

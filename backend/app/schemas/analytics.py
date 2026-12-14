@@ -222,8 +222,8 @@ class DatasetRead(DatasetCreate):
 
 
 class ControlPanelLayout(BaseModel):
-    width_px: int | None = Field(default=None, ge=480, le=2000)
-    height_px: int | None = Field(default=None, ge=140, le=720)
+    width_px: int | None = Field(default=None, ge=320, le=2400)
+    height_px: int | None = Field(default=None, ge=88, le=720)
 
 
 class DashboardCreate(BaseModel):
@@ -340,6 +340,8 @@ class CandlestickConfig(ChartConfigBase):
     low_field: str
     high_field: str
     volume_field: str | None = None
+    title_field: str | None = None
+    display_fields: list[str] = Field(default_factory=list, max_length=6)
 
 
 class TreemapConfig(ChartConfigBase):
@@ -393,10 +395,12 @@ class QueryRequest(BaseModel):
     filter_groups: list[FilterGroup] = Field(default_factory=list, max_length=10)
     sort_by: str | None = None
     sort_desc: bool = True
-    limit: int = Field(default=100, ge=1, le=100)
+    limit: int = Field(default=100, ge=1, le=500)
     date_granularity: DateGranularity | None = None
     mode: Literal["aggregate", "table"] = "aggregate"
     dataset_parameters: dict[str, ControlValue] = Field(default_factory=dict)
+    cursor_field: str | None = None
+    cursor_before: str | None = Field(default=None, max_length=64)
 
     @model_validator(mode="after")
     def validate_shape(self) -> QueryRequest:
@@ -423,6 +427,8 @@ class ChartQueryRequest(BaseModel):
     global_filters: list[FilterCondition] = Field(default_factory=list, max_length=12)
     dataset_parameters: dict[str, ControlValue] = Field(default_factory=dict, max_length=30)
     control_values: dict[str, ControlValue] = Field(default_factory=dict, max_length=30)
+    before_time: str | None = Field(default=None, max_length=64)
+    limit_override: int | None = Field(default=None, ge=1, le=500)
 
 
 class ChartData(BaseModel):
@@ -625,6 +631,8 @@ class PublicDashboard(BaseModel):
 class PublicQueryRequest(BaseModel):
     values: dict[str, ControlValue] = Field(default_factory=dict, max_length=30)
     request_id: str | None = Field(default=None, max_length=64)
+    before_time: str | None = Field(default=None, max_length=64)
+    limit_override: int | None = Field(default=None, ge=1, le=500)
 
 
 class PublicOptionsResponse(BaseModel):

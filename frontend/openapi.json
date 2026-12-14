@@ -12589,6 +12589,25 @@
               }
             ],
             "title": "Volume Field"
+          },
+          "title_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Field"
+          },
+          "display_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Display Fields"
           }
         },
         "type": "object",
@@ -13046,6 +13065,31 @@
             "type": "object",
             "maxProperties": 30,
             "title": "Control Values"
+          },
+          "before_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Time"
+          },
+          "limit_override": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Override"
           }
         },
         "type": "object",
@@ -13467,8 +13511,8 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 2000.0,
-                "minimum": 480.0
+                "maximum": 2400.0,
+                "minimum": 320.0
               },
               {
                 "type": "null"
@@ -13481,7 +13525,7 @@
               {
                 "type": "integer",
                 "maximum": 720.0,
-                "minimum": 140.0
+                "minimum": 88.0
               },
               {
                 "type": "null"
@@ -17129,6 +17173,31 @@
               }
             ],
             "title": "Request Id"
+          },
+          "before_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Time"
+          },
+          "limit_override": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Override"
           }
         },
         "type": "object",
@@ -18183,7 +18252,7 @@
           },
           "limit": {
             "type": "integer",
-            "maximum": 100.0,
+            "maximum": 500.0,
             "minimum": 1.0,
             "title": "Limit",
             "default": 100
@@ -18295,6 +18364,29 @@
             },
             "type": "object",
             "title": "Dataset Parameters"
+          },
+          "cursor_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor Field"
+          },
+          "cursor_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor Before"
           }
         },
         "type": "object",

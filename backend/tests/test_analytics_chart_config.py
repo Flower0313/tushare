@@ -14,7 +14,12 @@ from app.schemas.analytics import (
     ScatterConfig,
     TreemapConfig,
 )
-from app.services.analytics_chart_config import chart_query, validate_chart_config
+from app.services.analytics_chart_config import (
+    apply_candlestick_history_cursor,
+    chart_query,
+    referenced_fields,
+    validate_chart_config,
+)
 from app.services.analytics_pivot import pivot_result
 
 
@@ -36,11 +41,47 @@ def test_candlestick_field_order_and_sort(dataset) -> None:
     config = CandlestickConfig(
         chart_type="candlestick", time_field="trade_date", open_field="open",
         close_field="close", low_field="low", high_field="high", volume_field="volume",
+        title_field="market", display_fields=["sector", "market"],
+        sort_by="trade_date", sort_desc=True,
     )
     validate_chart_config(dataset, config)
     request = chart_query(config)
-    assert request.dimensions == ["trade_date", "open", "close", "low", "high", "volume"]
-    assert request.sort_by == "trade_date" and request.sort_desc is False
+    assert request.dimensions == [
+        "trade_date", "open", "close", "low", "high", "volume", "market", "sector",
+    ]
+    assert request.sort_by == "trade_date" and request.sort_desc is True
+    assert {"market", "sector"} <= referenced_fields(config)
+
+    asc_config = CandlestickConfig(
+        chart_type="candlestick", time_field="trade_date", open_field="open",
+        close_field="close", low_field="low", high_field="high",
+        sort_by="metric_0", sort_desc=False,
+    )
+    asc_request = chart_query(asc_config)
+    assert asc_request.sort_by == "trade_date" and asc_request.sort_desc is False
+
+    apply_candlestick_history_cursor(
+        asc_config, asc_request, before_time="2025-06-03", limit_override=200
+    )
+    assert asc_request.cursor_field == "trade_date"
+    assert asc_request.cursor_before == "2025-06-03"
+    assert asc_request.sort_by == "trade_date" and asc_request.sort_desc is True
+    assert asc_request.limit == 200
+
+
+def test_candlestick_rejects_unknown_title_or_display_field(dataset) -> None:
+    with pytest.raises(AnalyticsValidationError, match="不在可见数据集中"):
+        validate_chart_config(dataset, CandlestickConfig(
+            chart_type="candlestick", time_field="trade_date", open_field="open",
+            close_field="close", low_field="low", high_field="high",
+            title_field="missing_col",
+        ))
+    with pytest.raises(AnalyticsValidationError, match="不在可见数据集中"):
+        validate_chart_config(dataset, CandlestickConfig(
+            chart_type="candlestick", time_field="trade_date", open_field="open",
+            close_field="close", low_field="low", high_field="high",
+            display_fields=["missing_col"],
+        ))
 
 
 def test_scatter_numeric_mapping_rejects_text(dataset) -> None:

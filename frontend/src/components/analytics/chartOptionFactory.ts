@@ -1,6 +1,7 @@
 import type { EChartsCoreOption } from 'echarts/core'
 import type { ChartData, ChartVisualSpec } from '../../api/analytics'
 import type { MarketColorScheme } from '../theme/themeContext'
+import { computeMovingAverage, sortCandlestickRows, type CandlestickChartConfig } from './candlestickMeta'
 import { chartTheme } from './chartTheme'
 
 type Row = ChartData['rows'][number]
@@ -40,9 +41,10 @@ export const DEFAULT_CHART_MOTION: ChartMotion = { enabled: true, duration: 200 
 const numFmt = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 4 })
 
 function formatValue(val: unknown): string {
-  const num = Number(val)
-  if (!Number.isFinite(num)) return String(val ?? '—')
-  return numFmt.format(num)
+  if (val === null || val === undefined || val === '') return '—'
+  if (typeof val === 'boolean') return val ? '是' : '否'
+  if (typeof val === 'number') return Number.isFinite(val) ? numFmt.format(val) : '—'
+  return String(val)
 }
 
 function escapeHtml(text: unknown): string {
@@ -53,17 +55,9 @@ function escapeHtml(text: unknown): string {
     .replaceAll('"', '&quot;')
 }
 
-function computeMA(values: number[], period: number): Array<number | null> {
-  let rolling = 0
-  return values.map((val, index) => {
-    rolling += val
-    if (index >= period) rolling -= values[index - period]
-    if (index < period - 1) return null
-    return Number((rolling / period).toFixed(4))
-  })
-}
+const computeMA = computeMovingAverage
 
-function axisTooltipFormatter(theme: ReturnType<typeof chartTheme>) {
+function axisTooltipFormatter(theme: ReturnType<typeof chartTheme>, candlestickConfig?: CandlestickChartConfig) {
   return (params: unknown) => {
     const items = (Array.isArray(params) ? params : [params]) as Array<{
       axisValueLabel?: string
@@ -72,37 +66,53 @@ function axisTooltipFormatter(theme: ReturnType<typeof chartTheme>) {
       color?: string
       data?: Record<string, unknown> | number[]
       value?: unknown
-      encode?: { y?: number[]; x?: number[] }
+      dimensionNames?: string[]
+      encode?: { y?: Array<number | string>; x?: Array<number | string> }
     }>
     if (!items.length) return ''
-    const header = escapeHtml(items[0].axisValueLabel ?? '')
+    const sampleRow =
+      items[0].data && !Array.isArray(items[0].data)
+        ? items[0].data
+        : items[0].value && typeof items[0].value === 'object' && !Array.isArray(items[0].value)
+          ? (items[0].value as Record<string, unknown>)
+          : null
+    const rawTitle = candlestickConfig?.title_field && sampleRow ? sampleRow[candlestickConfig.title_field] : null
+    const titlePrefix =
+      rawTitle !== null && rawTitle !== undefined && String(rawTitle).trim() !== ''
+        ? `${String(rawTitle)} · `
+        : ''
+    const header = escapeHtml(`${titlePrefix}${items[0].axisValueLabel ?? ''}`)
     const rowsHtml = items
       .map((item) => {
         const dot = `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${escapeHtml(item.color ?? theme.ink)};margin-right:7px;"></span>`
         if (item.seriesType === 'candlestick' && item.data && !Array.isArray(item.data)) {
           const rec = item.data
           const keys = Object.keys(rec)
-          const open = Number(rec.open ?? rec[keys[1]] ?? NaN)
-          const close = Number(rec.close ?? rec[keys[2]] ?? NaN)
-          const high = Number(rec.high ?? rec[keys[4]] ?? NaN)
-          const low = Number(rec.low ?? rec[keys[3]] ?? NaN)
+          const open = Number((candlestickConfig ? rec[candlestickConfig.open_field] : undefined) ?? rec.open ?? rec[keys[1]] ?? NaN)
+          const close = Number((candlestickConfig ? rec[candlestickConfig.close_field] : undefined) ?? rec.close ?? rec[keys[2]] ?? NaN)
+          const high = Number((candlestickConfig ? rec[candlestickConfig.high_field] : undefined) ?? rec.high ?? rec[keys[4]] ?? NaN)
+          const low = Number((candlestickConfig ? rec[candlestickConfig.low_field] : undefined) ?? rec.low ?? rec[keys[3]] ?? NaN)
           const dirColor = Number.isFinite(open) && Number.isFinite(close)
             ? (close >= open ? theme.rise : theme.fall)
             : theme.ink
           const pct = Number.isFinite(open) && open !== 0 && Number.isFinite(close)
             ? `${close >= open ? '+' : ''}${(((close - open) / open) * 100).toFixed(2)}%`
             : '—'
+          const extraRows = (candlestickConfig?.display_fields ?? [])
+            .filter((field) => field && field !== candlestickConfig?.title_field)
+            .map((field) => [field, formatValue(rec[field]), theme.ink] as const)
           return [
             ['开盘', formatValue(open), theme.ink],
             ['最高', formatValue(high), theme.ink],
             ['最低', formatValue(low), theme.ink],
             ['收盘', formatValue(close), dirColor],
             ['涨跌幅', pct, dirColor],
+            ...extraRows,
           ]
             .map(
               ([label, value, color]) =>
                 `<div style="display:flex;justify-content:space-between;align-items:center;gap:18px;line-height:1.65;">`
-                + `<span style="color:${theme.muted}">${label}</span>`
+                + `<span style="color:${theme.muted}">${escapeHtml(label)}</span>`
                 + `<span style="font-family:var(--font-mono,monospace);font-variant-numeric:tabular-nums;font-weight:600;color:${color}">${escapeHtml(value)}</span>`
                 + `</div>`,
             )
@@ -111,9 +121,29 @@ function axisTooltipFormatter(theme: ReturnType<typeof chartTheme>) {
         let rawVal: unknown = item.value
         if (rawVal && typeof rawVal === 'object' && !Array.isArray(rawVal)) {
           const obj = rawVal as Record<string, unknown>
-          rawVal = obj.value ?? Object.values(obj).find((v, i) => i > 0 && typeof v === 'number') ?? ''
+          const yDim = item.encode?.y?.[0]
+          const yKey =
+            typeof yDim === 'number'
+              ? item.dimensionNames?.[yDim]
+              : typeof yDim === 'string'
+                ? yDim
+                : undefined
+          if (yKey && yKey in obj) {
+            rawVal = obj[yKey]
+          } else if (candlestickConfig && item.seriesName === '成交量' && candlestickConfig.volume_field) {
+            rawVal = obj[candlestickConfig.volume_field]
+          } else if (item.seriesName === 'MA5' && '__ma5' in obj) {
+            rawVal = obj.__ma5
+          } else if (item.seriesName === 'MA10' && '__ma10' in obj) {
+            rawVal = obj.__ma10
+          } else if (item.seriesName === 'MA20' && '__ma20' in obj) {
+            rawVal = obj.__ma20
+          } else {
+            rawVal = obj.value ?? Object.values(obj).find((v, i) => i > 0 && typeof v === 'number') ?? ''
+          }
         } else if (Array.isArray(rawVal)) {
-          rawVal = rawVal[rawVal.length - 1]
+          const yDim = item.encode?.y?.[0]
+          rawVal = typeof yDim === 'number' ? rawVal[yDim] : rawVal[rawVal.length - 1]
         }
         return (
           `<div style="display:flex;justify-content:space-between;align-items:center;gap:18px;line-height:1.65;">`
@@ -139,29 +169,32 @@ export function chartOption(
   dark = false,
   motion: ChartMotion = DEFAULT_CHART_MOTION,
   marketScheme: MarketColorScheme = 'cn',
+  compactViewport = false,
 ): EChartsCoreOption {
   const config = chart.config as Config | null | undefined
   const theme = chartTheme(dark, marketScheme)
   const { ink, muted, grid, axisLine } = theme
   const monoFont = '"Source Code Pro Variable", "Inter Variable", monospace'
 
+  const showSlider = !compactViewport
   const sliderStyle = {
     type: 'slider' as const,
-    bottom: 24,
-    height: 16,
+    bottom: 20,
+    height: 13,
     borderColor: 'transparent',
     backgroundColor: theme.zoomTrack,
     fillerColor: theme.zoomFiller,
-    handleSize: '85%',
+    handleSize: '78%',
     handleStyle: { color: theme.zoomHandle, borderColor: 'transparent' },
     moveHandleSize: 0,
+    brushSelect: false,
     dataBackground: {
       lineStyle: { color: theme.axisLine, width: 1 },
-      areaStyle: { color: theme.grid, opacity: 0.45 },
+      areaStyle: { color: theme.grid, opacity: 0.4 },
     },
     selectedDataBackground: {
       lineStyle: { color: theme.ink, width: 1 },
-      areaStyle: { color: theme.zoomFiller, opacity: 0.5 },
+      areaStyle: { color: theme.zoomFiller, opacity: 0.45 },
     },
     textStyle: { color: muted, fontFamily: monoFont, fontSize: 10 },
   }
@@ -190,7 +223,7 @@ export function chartOption(
           padding: [3, 6],
         },
       },
-      formatter: axisTooltipFormatter(theme),
+      formatter: axisTooltipFormatter(theme, config?.chart_type === 'candlestick' ? config : undefined),
     },
     legend: {
       type: 'scroll' as const,
@@ -215,7 +248,26 @@ export function chartOption(
   const rows: Row[] = config ? data.rows : data.points.map((point) => ({ label: point.label, metric_0: point.value }))
   const category = config ? dimensions[0] : 'label'
   const zoom = config?.data_zoom ?? true
-  const dataZoom = zoom ? [{ type: 'inside' as const }, sliderStyle] : []
+  const defaultSeriesSpan = compactViewport ? 28 : 50
+  const seriesZoomWindow =
+    rows.length > defaultSeriesSpan
+      ? { startValue: rows.length - defaultSeriesSpan, endValue: rows.length - 1 }
+      : { start: 0, end: 100 }
+  const dataZoom = zoom
+    ? [
+        {
+          type: 'inside' as const,
+          ...seriesZoomWindow,
+          minValueSpan: 5,
+          zoomOnMouseWheel: true,
+          moveOnMouseMove: false,
+          moveOnMouseWheel: false,
+          preventDefaultMouseMove: true,
+          throttle: 16,
+        },
+        ...(showSlider ? [{ ...sliderStyle, ...seriesZoomWindow }] : []),
+      ]
+    : []
   const xAxis = {
     type: 'category' as const,
     axisTick: { show: false },
@@ -233,7 +285,7 @@ export function chartOption(
     return {
       ...common,
       dataset: { source: rows },
-      grid: { left: 12, right: horizontal && config?.show_labels ? 64 : 18, top: 20, bottom: zoom ? 58 : 32, containLabel: true },
+      grid: { left: 10, right: horizontal && config?.show_labels ? 64 : 16, top: 18, bottom: zoom && showSlider ? 52 : 28, containLabel: true },
       xAxis: horizontal ? yAxis : xAxis,
       yAxis: horizontal ? xAxis : { ...yAxis, position: 'right' as const },
       dataZoom,
@@ -343,7 +395,7 @@ export function chartOption(
   }
 
   if (chart.chart_type === 'candlestick' && config?.chart_type === 'candlestick') {
-    const ordered = [...rows].sort((a, b) => String(a[config.time_field]).localeCompare(String(b[config.time_field])))
+    const ordered = sortCandlestickRows(rows, config.time_field)
     const closes = ordered.map((row) => Number(row[config.close_field] ?? 0))
     const latestClose = closes.length ? closes[closes.length - 1] : null
     const latestOpen = ordered.length ? Number(ordered[ordered.length - 1][config.open_field] ?? 0) : null
@@ -352,10 +404,25 @@ export function chartOption(
       : theme.ink
 
     const hasVolume = Boolean(config.volume_field)
+    const defaultCandleSpan = compactViewport ? 36 : 66
+    const candleWindow =
+      ordered.length > defaultCandleSpan
+        ? { startValue: ordered.length - defaultCandleSpan, endValue: ordered.length - 1 }
+        : { start: 0, end: 100 }
     const candleZoom = zoom
       ? [
-          { type: 'inside' as const, xAxisIndex: hasVolume ? [0, 1] : [0] },
-          { ...sliderStyle, xAxisIndex: hasVolume ? [0, 1] : [0] },
+          {
+            type: 'inside' as const,
+            xAxisIndex: hasVolume ? [0, 1] : [0],
+            ...candleWindow,
+            minValueSpan: 12,
+            zoomOnMouseWheel: true,
+            moveOnMouseMove: false,
+            moveOnMouseWheel: false,
+            preventDefaultMouseMove: true,
+            throttle: 16,
+          },
+          ...(showSlider ? [{ ...sliderStyle, xAxisIndex: hasVolume ? [0, 1] : [0], ...candleWindow }] : []),
         ]
       : []
 
@@ -429,10 +496,10 @@ export function chartOption(
       dataset: { source: enriched },
       grid: hasVolume
         ? [
-            { left: 12, right: 64, top: 16, height: '56%' },
-            { left: 12, right: 64, top: '76%', bottom: zoom ? 54 : 28 },
+            { left: compactViewport ? 6 : 12, right: compactViewport ? 50 : 64, top: 14, height: showSlider ? '57%' : '62%' },
+            { left: compactViewport ? 6 : 12, right: compactViewport ? 50 : 64, top: showSlider ? '76%' : '79%', bottom: zoom && showSlider ? 48 : 24 },
           ]
-        : { left: 12, right: 64, top: 16, bottom: zoom ? 58 : 30 },
+        : { left: compactViewport ? 6 : 12, right: compactViewport ? 50 : 64, top: 14, bottom: zoom && showSlider ? 52 : 26 },
       xAxis: hasVolume
         ? [{ ...xAxis }, { ...xAxis, gridIndex: 1, axisLabel: { show: false } }]
         : xAxis,

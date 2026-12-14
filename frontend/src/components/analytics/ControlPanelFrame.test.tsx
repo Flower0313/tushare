@@ -15,4 +15,12 @@ describe('查询条件面板布局', () => {
     expect(html).toContain('--panel-width:100%')
     expect(html).not.toContain('调整查询条件面板宽高')
   })
+
+  it('activates compact single-row mode when dragged short instead of clipping controls', () => {
+    const html = renderToStaticMarkup(<ControlPanelFrame layout={{ width_px: 420, height_px: 120 }} label="查询控件" editable><div>控件</div></ControlPanelFrame>)
+    expect(html).toContain('data-compact="true"')
+    expect(html).toContain('public-dashboard__filters--compact')
+    expect(html).toContain('--panel-width:420px')
+    expect(html).toContain('--panel-height:120px')
+  })
 })

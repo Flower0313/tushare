@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Chart, ChartData } from '../../api/analytics'
+import { extractCandlestickReadout, formatCandlestickSubtitle, mergeCandlestickHistory } from './candlestickMeta'
 import { chartOption, treemapNodes } from './chartOptionFactory'
 
 function chart(chart_type: Chart['chart_type'], config: Record<string, unknown>): Chart {
@@ -85,5 +86,105 @@ describe('统一 ECharts 选项', () => {
     expect(cnSeries[0].markLine?.data?.[0].yAxis).toBe(16)
     expect(cnSeries[0].itemStyle?.color).toBe('#ff5b6b')
     expect(intlSeries[0].itemStyle?.color).toBe('#26c995')
+  })
+
+  it('K 线悬浮提示正确显示标题字段、自定义字段及各自的 MA/成交量数值', () => {
+    const rows = Array.from({ length: 6 }, (_, i) => ({
+      trade_date: `2026-10-0${6 - i}`,
+      name: '平安银行',
+      ts_code: '000001.SZ',
+      open_qfq: 10 + (5 - i),
+      close_qfq: 11 + (5 - i),
+      low_qfq: 9 + (5 - i),
+      high_qfq: 12 + (5 - i),
+      vol: 1000 * (6 - i),
+    }))
+    const data = {
+      columns: ['trade_date', 'open_qfq', 'close_qfq', 'low_qfq', 'high_qfq', 'vol', 'name', 'ts_code'],
+      rows,
+      points: [],
+      truncated: false,
+    } satisfies ChartData
+    const cfg = {
+      chart_type: 'candlestick' as const,
+      version: 2 as const,
+      dimensions: [],
+      metrics: [],
+      filters: [],
+      sort_by: 'trade_date',
+      sort_desc: true,
+      top_n: 50,
+      date_granularity: null,
+      show_legend: true,
+      show_labels: false,
+      data_zoom: true,
+      theme: 'auto' as const,
+      time_field: 'trade_date',
+      open_field: 'open_qfq',
+      close_field: 'close_qfq',
+      low_field: 'low_qfq',
+      high_field: 'high_qfq',
+      volume_field: 'vol',
+      title_field: 'name',
+      display_fields: ['ts_code'],
+    }
+    const option = chartOption(chart('candlestick', cfg), data)
+    const source = (option.dataset as { source: Array<Record<string, unknown>> }).source
+    expect(source[0].trade_date).toBe('2026-10-01')
+    expect(source[source.length - 1].trade_date).toBe('2026-10-06')
+
+    const latest = source[source.length - 1]
+    const formatter = (option.tooltip as { formatter: (params: unknown) => string }).formatter
+    const html = formatter([
+      { axisValueLabel: '2026-10-06', seriesName: '价格', seriesType: 'candlestick', data: latest, value: latest },
+      { axisValueLabel: '2026-10-06', seriesName: '成交量', seriesType: 'bar', value: latest, dimensionNames: ['trade_date', 'open_qfq', 'close_qfq', 'low_qfq', 'high_qfq', 'vol'], encode: { y: [5] } },
+      { axisValueLabel: '2026-10-06', seriesName: 'MA5', seriesType: 'line', value: latest },
+    ])
+    expect(html).toContain('平安银行 · 2026-10-06')
+    expect(html).toContain('000001.SZ')
+    expect(html).toContain('6,000')
+    expect(html).toContain('14')
+
+    const readout = extractCandlestickReadout(cfg, rows)
+    expect(readout?.time).toBe('2026-10-06')
+    expect(readout?.title).toBe('平安银行')
+    expect(readout?.extras).toEqual([{ field: 'ts_code', value: '000001.SZ' }])
+    expect(formatCandlestickSubtitle(readout)).toBe('平安银行')
+    expect(readout?.ma5).toBe(14)
+  })
+
+  it('K 线超长历史首屏聚焦近期窗口，移动端隐藏滑块并支持历史无缝合并', () => {
+    const rows = Array.from({ length: 120 }, (_, i) => ({
+      trade_date: `2026${String(Math.floor(i / 28) + 1).padStart(2, '0')}${String((i % 28) + 1).padStart(2, '0')}`,
+      open: 10 + i * 0.1,
+      close: 10.2 + i * 0.1,
+      low: 9.8 + i * 0.1,
+      high: 10.5 + i * 0.1,
+      vol: 1000 + i,
+    }))
+    const data = { columns: ['trade_date', 'open', 'close', 'low', 'high', 'vol'], rows, points: [], truncated: true } satisfies ChartData
+    const cfg = { time_field: 'trade_date', open_field: 'open', close_field: 'close', low_field: 'low', high_field: 'high', volume_field: 'vol' }
+
+    const desktopOpt = chartOption(chart('candlestick', cfg), data, false, undefined, 'cn', false)
+    const desktopZoom = desktopOpt.dataZoom as Array<{ type: string; startValue?: number; endValue?: number }>
+    expect(desktopZoom.map((item) => item.type)).toEqual(['inside', 'slider'])
+    expect(desktopZoom[0].startValue).toBe(120 - 66)
+    expect(desktopZoom[0].endValue).toBe(119)
+
+    const mobileOpt = chartOption(chart('candlestick', cfg), data, false, undefined, 'cn', true)
+    const mobileZoom = mobileOpt.dataZoom as Array<{ type: string; startValue?: number; endValue?: number }>
+    expect(mobileZoom.map((item) => item.type)).toEqual(['inside'])
+    expect(mobileZoom[0].startValue).toBe(120 - 36)
+    expect(mobileZoom[0].endValue).toBe(119)
+
+    const merged = mergeCandlestickHistory(
+      [{ trade_date: '20260103', close: 13 }, { trade_date: '20260104', close: 14 }],
+      [{ trade_date: '20260101', close: 11 }, { trade_date: '20260102', close: 12 }, { trade_date: '20260103', close: 99 }],
+      'trade_date',
+    )
+    expect(merged.addedCount).toBe(2)
+    expect(merged.oldestTime).toBe('20260101')
+    expect(merged.rows.map((r) => r.trade_date)).toEqual(['20260101', '20260102', '20260103', '20260104'])
+    expect(merged.rows[2].close).toBe(13)
   })
 })

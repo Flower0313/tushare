@@ -1653,6 +1653,10 @@ export interface components {
             high_field: string;
             /** Volume Field */
             volume_field?: string | null;
+            /** Title Field */
+            title_field?: string | null;
+            /** Display Fields */
+            display_fields?: string[];
         };
         /** ChartCreate */
         ChartCreate: {
@@ -1748,6 +1752,10 @@ export interface components {
                     [key: string]: string | number | boolean | (string | number | boolean)[] | null;
                 } | null;
             };
+            /** Before Time */
+            before_time?: string | null;
+            /** Limit Override */
+            limit_override?: number | null;
         };
         /** ChartRead */
         ChartRead: {
@@ -3167,6 +3175,10 @@ export interface components {
             };
             /** Request Id */
             request_id?: string | null;
+            /** Before Time */
+            before_time?: string | null;
+            /** Limit Override */
+            limit_override?: number | null;
         };
         /** PublicationRead */
         PublicationRead: {
@@ -3561,6 +3573,10 @@ export interface components {
                     [key: string]: string | number | boolean | (string | number | boolean)[] | null;
                 } | null;
             };
+            /** Cursor Field */
+            cursor_field?: string | null;
+            /** Cursor Before */
+            cursor_before?: string | null;
         };
         /** RateLimitMetadata */
         RateLimitMetadata: {

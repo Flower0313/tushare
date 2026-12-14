@@ -67,6 +67,10 @@ def _candlestick_fields(config: CandlestickConfig, require: Callable[[str, str],
         require(name, "number")
     if config.volume_field:
         require(config.volume_field, "number")
+    if config.title_field:
+        require(config.title_field, "any")
+    for name in config.display_fields:
+        require(name, "any")
 
 
 def _pivot_fields(config: PivotConfig, require: Callable[[str, str], None]) -> None:
@@ -121,15 +125,16 @@ def chart_query(config: ChartConfig) -> QueryRequest:
             config.low_field,
             config.high_field,
         ]
-        if config.volume_field:
-            names.append(config.volume_field)
+        for optional in (config.volume_field, config.title_field, *config.display_fields):
+            if optional and optional not in names:
+                names.append(optional)
         return QueryRequest(
             mode="table",
             dimensions=names,
             filters=config.filters,
             limit=config.top_n,
-            sort_by=config.time_field,
-            sort_desc=False,
+            sort_by=config.sort_by if config.sort_by in names else config.time_field,
+            sort_desc=config.sort_desc,
         )
     if config.chart_type == "table":
         return QueryRequest(
@@ -154,6 +159,23 @@ def chart_query(config: ChartConfig) -> QueryRequest:
         limit=100 if config.chart_type == "pie" and config.merge_others else config.top_n,
         date_granularity=config.date_granularity,
     )
+
+
+def apply_candlestick_history_cursor(
+    config: ChartConfig | None,
+    request: QueryRequest,
+    before_time: str | None = None,
+    limit_override: int | None = None,
+) -> None:
+    if not isinstance(config, CandlestickConfig):
+        return
+    if limit_override is not None:
+        request.limit = max(1, min(limit_override, 500))
+    if before_time and before_time.strip():
+        request.cursor_field = config.time_field
+        request.cursor_before = before_time.strip()
+        request.sort_by = config.time_field
+        request.sort_desc = True
 
 
 def referenced_fields(config: ChartConfig) -> set[str]:
@@ -183,6 +205,8 @@ def referenced_fields(config: ChartConfig) -> set[str]:
                     config.low_field,
                     config.high_field,
                     config.volume_field,
+                    config.title_field,
+                    *config.display_fields,
                 ),
             )
         )

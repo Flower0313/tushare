@@ -8,8 +8,16 @@ import {
 import { Alert, Button, Empty, Modal, Skeleton, Table, Tooltip } from 'antd'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { queryChart, readChartData, type Chart, type ChartData, type FilterCondition } from '../../api/analytics'
+import {
+  CANDLESTICK_HISTORY_BATCH,
+  extractCandlestickReadout,
+  formatCandlestickSubtitle,
+  mergeCandlestickHistory,
+} from './candlestickMeta'
+import { CandlestickTerminalBar } from './CandlestickTerminalBar'
 import { chartColumns } from './chartLayout'
 import { CrossTab } from './CrossTab'
+import type { VisibleSpanRequest } from './EChartRenderer'
 import type { ViewerValues } from './publicFilters'
 
 const EChartRenderer = lazy(() => import('./EChartRenderer').then((module) => ({ default: module.EChartRenderer })))
@@ -57,17 +65,26 @@ export function ChartPanel({
   const [data, setData] = useState<ChartData | null>(null)
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [hasMoreHistory, setHasMoreHistory] = useState(false)
   const [viewMode, setViewMode] = useState<'visual' | 'table'>('visual')
   const [resetTrigger, setResetTrigger] = useState(0)
+  const [activeRangeKey, setActiveRangeKey] = useState<string | null>('3M')
+  const [visibleSpanRequest, setVisibleSpanRequest] = useState<VisibleSpanRequest | null>(null)
   const [fullscreenOpen, setFullscreenOpen] = useState(false)
   const [hoveredRow, setHoveredRow] = useState<ChartData['rows'][number] | null>(null)
   const requestVersion = useRef(0)
   const activeRequest = useRef<AbortController | null>(null)
+  const historyRequest = useRef<AbortController | null>(null)
   const filtersKey = JSON.stringify(globalFilters)
   const controlsKey = JSON.stringify(controlValues)
+  const isCandlestick = chart.chart_type === 'candlestick' && chart.config?.chart_type === 'candlestick'
+  const candlestickTimeField = chart.config?.chart_type === 'candlestick' ? chart.config.time_field : null
 
   const reload = useCallback(async () => {
     activeRequest.current?.abort()
+    historyRequest.current?.abort()
+    setLoadingMore(false)
     if (blocked) {
       setLoading(false)
       return
@@ -80,55 +97,105 @@ export function ChartPanel({
     try {
       const filters = JSON.parse(filtersKey) as FilterCondition[]
       const controls = JSON.parse(controlsKey) as ViewerValues
-      const result =
-        filters.length || Object.keys(controls).length
+      const result = isCandlestick
+        ? await queryChart(
+            chart.id,
+            {
+              global_filters: filters,
+              control_values: controls,
+              limit_override: CANDLESTICK_HISTORY_BATCH,
+            },
+            controller.signal,
+          )
+        : filters.length || Object.keys(controls).length
           ? await queryChart(chart.id, { global_filters: filters, control_values: controls }, controller.signal)
           : await readChartData(chart.id, controller.signal)
-      if (!controller.signal.aborted && version === requestVersion.current) setData(result)
+      if (!controller.signal.aborted && version === requestVersion.current) {
+        setData(result)
+        setHasMoreHistory(isCandlestick && result.truncated)
+        setActiveRangeKey('3M')
+        setHoveredRow(null)
+      }
     } catch {
       if (!controller.signal.aborted && version === requestVersion.current) setError(true)
     } finally {
       if (!controller.signal.aborted && version === requestVersion.current) setLoading(false)
     }
-  }, [chart.id, filtersKey, controlsKey, blocked])
+  }, [chart.id, filtersKey, controlsKey, blocked, isCandlestick])
 
   useEffect(() => {
     void reload()
     return () => {
       activeRequest.current?.abort()
+      historyRequest.current?.abort()
       requestVersion.current += 1
     }
   }, [reload])
 
+  const loadMoreHistory = useCallback(
+    async (oldestTime: string) => {
+      if (!isCandlestick || !candlestickTimeField || loadingMore || !hasMoreHistory || blocked) return
+      historyRequest.current?.abort()
+      const controller = new AbortController()
+      historyRequest.current = controller
+      const version = requestVersion.current
+      setLoadingMore(true)
+      try {
+        const filters = JSON.parse(filtersKey) as FilterCondition[]
+        const controls = JSON.parse(controlsKey) as ViewerValues
+        const older = await queryChart(
+          chart.id,
+          {
+            global_filters: filters,
+            control_values: controls,
+            before_time: oldestTime,
+            limit_override: CANDLESTICK_HISTORY_BATCH,
+          },
+          controller.signal,
+        )
+        if (controller.signal.aborted || version !== requestVersion.current) return
+        setData((prev) => {
+          if (!prev) return older
+          const merged = mergeCandlestickHistory(prev.rows, older.rows, candlestickTimeField)
+          setHasMoreHistory(older.truncated && merged.addedCount > 0)
+          return {
+            ...prev,
+            rows: merged.rows,
+            truncated: older.truncated && merged.addedCount > 0,
+          }
+        })
+      } catch {
+        // Non-blocking: leave already-loaded bars intact so user keeps smooth interaction.
+      } finally {
+        if (!controller.signal.aborted && version === requestVersion.current) setLoadingMore(false)
+      }
+    },
+    [isCandlestick, candlestickTimeField, loadingMore, hasMoreHistory, blocked, filtersKey, controlsKey, chart.id],
+  )
+
+  const handleSelectRange = useCallback((key: string, bars: number | null) => {
+    setActiveRangeKey(key)
+    setVisibleSpanRequest((prev) => ({ bars, nonce: (prev?.nonce ?? 0) + 1 }))
+  }, [])
+
   const isEChart = !['table', 'pivot_table', 'number'].includes(chart.chart_type)
   const hasData = Boolean(data && (data.points.length || data.rows.length))
 
-  // Compute live OHLCV readout bar for candlestick charts (defaults to latest bar, updates on hover).
   const ohlcv = useMemo(() => {
-    if (chart.chart_type !== 'candlestick' || chart.config?.chart_type !== 'candlestick' || !data?.rows.length) {
+    if (!isCandlestick || chart.config?.chart_type !== 'candlestick' || !data?.rows.length) {
       return null
     }
-    const cfg = chart.config
-    const ordered = [...data.rows].sort((a, b) => String(a[cfg.time_field]).localeCompare(String(b[cfg.time_field])))
-    const row = hoveredRow ?? ordered[ordered.length - 1]
-    if (!row) return null
-    const open = Number(row[cfg.open_field] ?? NaN)
-    const high = Number(row[cfg.high_field] ?? NaN)
-    const low = Number(row[cfg.low_field] ?? NaN)
-    const close = Number(row[cfg.close_field] ?? NaN)
-    const vol = cfg.volume_field ? Number(row[cfg.volume_field] ?? NaN) : null
-    const pct = Number.isFinite(open) && open !== 0 && Number.isFinite(close) ? ((close - open) / open) * 100 : null
-    return {
-      time: String(row[cfg.time_field] ?? ''),
-      open,
-      high,
-      low,
-      close,
-      vol,
-      pct,
-      isRise: Number.isFinite(open) && Number.isFinite(close) ? close >= open : true,
-    }
-  }, [chart.chart_type, chart.config, data, hoveredRow])
+    return extractCandlestickReadout(chart.config, data.rows, hoveredRow)
+  }, [isCandlestick, chart.config, data, hoveredRow])
+
+  const subtitle =
+    chart.chart_type === 'table'
+      ? '数据明细'
+      : chart.chart_type === 'candlestick'
+        ? formatCandlestickSubtitle(ohlcv, hoveredRow !== null)
+        : chart.metric ?? chart.chart_type
+  const modalTitle =
+    chart.chart_type === 'candlestick' && ohlcv?.title ? `${chart.title} · ${ohlcv.title}` : chart.title
 
   return (
     <>
@@ -143,7 +210,7 @@ export function ChartPanel({
         <header className="analytics-chart__header">
           <div>
             <h3>{chart.title}</h3>
-            <span>{chart.chart_type === 'table' ? '数据明细' : chart.metric ?? chart.chart_type}</span>
+            <span>{subtitle}</span>
           </div>
           <div className="analytics-chart__state" role="status" aria-live="polite">
             {blocked
@@ -173,13 +240,16 @@ export function ChartPanel({
                     />
                   </Tooltip>
                   {viewMode === 'visual' && (
-                    <Tooltip title="重置缩放">
+                    <Tooltip title="重置视图">
                       <Button
                         size="small"
                         type="text"
                         aria-label="重置缩放"
                         icon={<UndoOutlined />}
-                        onClick={() => setResetTrigger((n) => n + 1)}
+                        onClick={() => {
+                          setActiveRangeKey('3M')
+                          setResetTrigger((n) => n + 1)
+                        }}
                       />
                     </Tooltip>
                   )}
@@ -222,24 +292,14 @@ export function ChartPanel({
         </header>
 
         {ohlcv && viewMode === 'visual' && (
-          <div className="analytics-chart__ohlcv" aria-label="K 线实时行情读数">
-            <span>{ohlcv.time}</span>
-            <span>开<b>{formatNumber(ohlcv.open)}</b></span>
-            <span>高<b>{formatNumber(ohlcv.high)}</b></span>
-            <span>低<b>{formatNumber(ohlcv.low)}</b></span>
-            <span>
-              收<b className={ohlcv.isRise ? 'is-rise' : 'is-fall'}>{formatNumber(ohlcv.close)}</b>
-            </span>
-            {ohlcv.pct !== null && (
-              <span className={ohlcv.isRise ? 'is-rise' : 'is-fall'}>
-                {ohlcv.pct >= 0 ? '+' : ''}
-                {ohlcv.pct.toFixed(2)}%
-              </span>
-            )}
-            {ohlcv.vol !== null && Number.isFinite(ohlcv.vol) && (
-              <span>量<b>{formatNumber(ohlcv.vol)}</b></span>
-            )}
-          </div>
+          <CandlestickTerminalBar
+            readout={ohlcv}
+            totalBars={data?.rows.length ?? 0}
+            hasMoreHistory={hasMoreHistory}
+            loadingMore={loadingMore}
+            activeRangeKey={activeRangeKey}
+            onSelectRange={handleSelectRange}
+          />
         )}
 
         <div className="analytics-chart__body">
@@ -275,7 +335,11 @@ export function ChartPanel({
                 data={data}
                 forceTable={viewMode === 'table'}
                 resetTrigger={resetTrigger}
-                onHoverRow={chart.chart_type === 'candlestick' ? setHoveredRow : undefined}
+                onHoverRow={isCandlestick ? setHoveredRow : undefined}
+                hasMoreHistory={hasMoreHistory}
+                loadingMoreHistory={loadingMore}
+                onLoadMoreHistory={isCandlestick ? (oldest) => void loadMoreHistory(oldest) : undefined}
+                visibleSpanRequest={visibleSpanRequest}
               />
               {error && (
                 <p className="analytics-chart__stale">
@@ -288,20 +352,42 @@ export function ChartPanel({
             </>
           )}
         </div>
-        {data?.truncated && !loading && <footer className="analytics-chart__note">结果已截断；请缩小筛选范围。</footer>}
+        {data?.truncated && !loading && !isCandlestick && (
+          <footer className="analytics-chart__note">结果已截断；请缩小筛选范围。</footer>
+        )}
       </section>
 
       <Modal
         open={fullscreenOpen}
-        title={chart.title}
+        title={modalTitle}
         footer={null}
-        width="min(1200px, 94vw)"
+        width="min(1240px, 96vw)"
         destroyOnHidden
         onCancel={() => setFullscreenOpen(false)}
       >
         {data && (
-          <div style={{ height: 'min(72vh, 640px)', display: 'flex', flexDirection: 'column' }}>
-            <ChartVisual chart={chart} data={data} forceTable={viewMode === 'table'} resetTrigger={resetTrigger} />
+          <div style={{ height: 'min(76vh, 680px)', display: 'flex', flexDirection: 'column' }}>
+            {ohlcv && viewMode === 'visual' && (
+              <CandlestickTerminalBar
+                readout={ohlcv}
+                totalBars={data.rows.length}
+                hasMoreHistory={hasMoreHistory}
+                loadingMore={loadingMore}
+                activeRangeKey={activeRangeKey}
+                onSelectRange={handleSelectRange}
+              />
+            )}
+            <ChartVisual
+              chart={chart}
+              data={data}
+              forceTable={viewMode === 'table'}
+              resetTrigger={resetTrigger}
+              onHoverRow={isCandlestick ? setHoveredRow : undefined}
+              hasMoreHistory={hasMoreHistory}
+              loadingMoreHistory={loadingMore}
+              onLoadMoreHistory={isCandlestick ? (oldest) => void loadMoreHistory(oldest) : undefined}
+              visibleSpanRequest={visibleSpanRequest}
+            />
           </div>
         )}
       </Modal>
@@ -315,12 +401,20 @@ function ChartVisual({
   forceTable = false,
   resetTrigger = 0,
   onHoverRow,
+  hasMoreHistory = false,
+  loadingMoreHistory = false,
+  onLoadMoreHistory,
+  visibleSpanRequest = null,
 }: {
   chart: Chart
   data: ChartData
   forceTable?: boolean
   resetTrigger?: number
   onHoverRow?: (row: ChartData['rows'][number] | null) => void
+  hasMoreHistory?: boolean
+  loadingMoreHistory?: boolean
+  onLoadMoreHistory?: (oldestTime: string) => void
+  visibleSpanRequest?: VisibleSpanRequest | null
 }) {
   if (!forceTable && chart.chart_type === 'pivot_table' && data.pivot) return <CrossTab pivot={data.pivot} />
   if (forceTable || chart.chart_type === 'table' || chart.chart_type === 'pivot_table') {
@@ -351,6 +445,10 @@ function ChartVisual({
         className="analytics-chart__echart"
         resetTrigger={resetTrigger}
         onHoverRow={onHoverRow}
+        hasMoreHistory={hasMoreHistory}
+        loadingMoreHistory={loadingMoreHistory}
+        onLoadMoreHistory={onLoadMoreHistory}
+        visibleSpanRequest={visibleSpanRequest}
       />
     </Suspense>
   )

@@ -126,7 +126,14 @@ async def query_public_chart(
     async with _query_slots:
         try:
             result = await asyncio.wait_for(
-                service.chart_data(public_key, chart_public_id, payload.values), timeout=15
+                service.chart_data(
+                    public_key,
+                    chart_public_id,
+                    payload.values,
+                    before_time=payload.before_time,
+                    limit_override=payload.limit_override,
+                ),
+                timeout=15,
             )
         except TimeoutError as exc:
             raise HTTPException(status_code=504, detail="看板查询超时，请缩小筛选范围") from exc

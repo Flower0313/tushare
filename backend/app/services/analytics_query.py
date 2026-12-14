@@ -37,7 +37,7 @@ from app.services.analytics_sql_source import (
 )
 
 MAX_POINTS = 100
-MAX_TABLE_ROWS = 50
+MAX_TABLE_ROWS = 500
 QUERY_TIMEOUT_MS = 10_000
 
 
@@ -207,6 +207,23 @@ class QueryPlanner:
         conditions.extend(
             _group_expression(group, visible, table) for group in request.filter_groups
         )
+        if request.cursor_field and request.cursor_before:
+            if request.cursor_field not in visible:
+                raise AnalyticsValidationError("游标字段必须是可见的数据集字段")
+            cursor_meta = visible[request.cursor_field]
+            cursor_col = table.c[cursor_meta.source_name]
+            physical = infer_field_type(cursor_col.type)
+            if cursor_meta.data_type in {"date", "datetime"} or physical in {"date", "datetime"}:
+                typed_cursor = _date_value(request.cursor_before, cursor_meta, physical)
+                if physical == "text":
+                    cursor_col = func.replace(cursor_col, "-", "")
+                conditions.append(cursor_col < typed_cursor)
+            elif physical == "text":
+                conditions.append(
+                    func.replace(cursor_col, "-", "") < request.cursor_before.replace("-", "")
+                )
+            else:
+                raise AnalyticsValidationError("游标字段必须是时间或日期文本")
 
         if request.mode == "table":
             return self._table_plan(table, request, visible, conditions)
